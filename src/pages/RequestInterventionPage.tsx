@@ -99,9 +99,9 @@ export const RequestInterventionPage: React.FC = () => {
     });
   };
 
-  const onSubmit = (values: FormValues) => {
+  const onSubmit = async (values: FormValues) => {
     setSubmitError('');
-    const res = createIntervention({
+    const res = await createIntervention({
       categoryId: values.categoryId,
       serviceId: targetService?.id,
       professionalId: targetPro?.id,

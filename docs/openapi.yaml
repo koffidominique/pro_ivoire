@@ -13,6 +13,46 @@ paths:
       responses:
         '200':
           description: Serveur opérationnel
+  /ready:
+    get:
+      summary: Vérifie si la base de données est accessible
+      responses:
+        '200':
+          description: Pool PostgreSQL connecté
+        '503':
+          description: Base de données inaccessible
+  /auth/profile:
+    post:
+      summary: Met à jour ou crée le profil Auth de l'utilisateur
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profil enregistré
+  /professionals/register:
+    post:
+      summary: Inscription professionnelle (business name, category, document)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Dossier professionnel créé (statut PENDING_REVIEW)
+  /interventions/{id}/ws-ticket:
+    post:
+      summary: Obtenir un ticket temporaire (usage unique) pour la connexion WebSocket
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Ticket UUID retourné
+  /ws/interventions/{id}/tracking:
+    get:
+      summary: Connexion WebSocket pour le suivi temps réel
+      parameters:
+        - name: ticket
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '101':
+          description: Switching Protocols
   /search/professionals:
     get:
       summary: Recherche géolocalisée des professionnels approuvés et actifs
@@ -62,6 +102,12 @@ paths:
           description: Mission attribuée
         '409':
           description: Déjà attribuée à un autre professionnel
+  /interventions/{id}/decline:
+    post:
+      summary: Décliner une intervention proposée
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Intervention déclinée }
   /interventions/{id}/en-route:
     post:
       summary: Démarrer le trajet « Je suis en route »
@@ -74,6 +120,24 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Statut ARRIVED }
+  /interventions/{id}/start:
+    post:
+      summary: Démarrer les travaux
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut IN_PROGRESS }
+  /interventions/{id}/complete:
+    post:
+      summary: Travaux achevés, attente de confirmation
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut COMPLETED_PENDING_CONFIRMATION }
+  /interventions/{id}/cancel:
+    post:
+      summary: Annuler l'intervention
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut CANCELLED }
   /interventions/{id}/quotes:
     post:
       summary: Envoyer un devis détaillé (main-d'œuvre, matériel, déplacement)
@@ -86,6 +150,12 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Devis accepté }
+  /quotes/{id}/reject:
+    post:
+      summary: Refuser un devis
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Devis refusé }
   /interventions/{id}/cash-payment:
     post:
       summary: Déclarer l'encaissement en espèces (CASH_ONLY)
@@ -98,6 +168,12 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Règlement confirmé, dossier clôturé }
+  /interventions/{id}/review:
+    post:
+      summary: Déposer un avis certifié (client uniquement)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Avis enregistré }
   /boost-orders:
     post:
       summary: Commander une formule de visibilité Boost
@@ -110,6 +186,12 @@ paths:
       security: [{ bearerAuth: [] }]
       responses:
         '200': { description: Statut mis à jour et historisé }
+  /admin/users/{id}/suspend:
+    post:
+      summary: Suspendre ou réactiver un utilisateur de la plateforme
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut de suspension mis à jour }
   /admin/boost-orders/{id}/activate:
     post:
       summary: Activer un boost après vérification d'encaissement espèces

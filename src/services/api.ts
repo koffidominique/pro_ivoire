@@ -67,7 +67,7 @@ export async function openTrackingWebSocket(
   const token = await getAccessToken();
   if (!token) return null;
 
-  const ws = new WebSocket(`${WS_BASE_URL}/ws/interventions/${interventionId}/tracking?token=${encodeURIComponent(token)}`);
+  const res = await fetch(`${API_BASE_URL}/interventions/${interventionId}/ws-ticket`, { method: "POST", headers: { Authorization: `Bearer ${token}` } }); if(!res.ok) return null; const { ticket } = await res.json(); if(!ticket) return null; const ws = new WebSocket(`${WS_BASE_URL}/ws/interventions/${interventionId}/tracking?ticket=${encodeURIComponent(ticket)}`);
   ws.onopen = () => onStatusChange?.(true);
   ws.onclose = () => onStatusChange?.(false);
   ws.onerror = () => onStatusChange?.(false);

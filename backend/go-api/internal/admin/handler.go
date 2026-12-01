@@ -120,3 +120,59 @@ func (h *Handler) VerifyProfessional(w http.ResponseWriter, r *http.Request) {
 		"verification_status": targetStatus,
 	})
 }
+
+type SuspendUserRequest struct {
+	Suspend bool   `json:"suspend"`
+	Reason  string `json:"reason"`
+}
+
+func (h *Handler) ToggleUserSuspension(w http.ResponseWriter, r *http.Request) {
+	actor, ok := auth.UserFromContext(r.Context())
+	if !ok || (!actor.HasRole("SUPER_ADMIN") && !actor.HasRole("MODERATOR")) {
+		platform.WriteError(w, http.StatusForbidden, "FORBIDDEN", "Droits administrateur/modérateur requis.")
+		return
+	}
+	userID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		platform.WriteError(w, http.StatusBadRequest, "INVALID_ID", "Identifiant utilisateur invalide.")
+		return
+	}
+	var req SuspendUserRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		platform.WriteError(w, http.StatusBadRequest, "INVALID_JSON", "Corps invalide.")
+		return
+	}
+	if h.db == nil {
+		platform.WriteError(w, http.StatusServiceUnavailable, "DB_NOT_CONFIGURED", "Base de données non configurée.")
+		return
+	}
+
+	var reason *string
+	if req.Suspend {
+		reason = &req.Reason
+	}
+
+	_, err = h.db.Exec(r.Context(), `
+		UPDATE public.profiles SET is_suspended = $1, suspension_reason = $2, updated_at = now() WHERE id = $3
+	`, req.Suspend, reason, userID)
+
+	if err != nil {
+		platform.WriteError(w, http.StatusInternalServerError, "UPDATE_FAILED", "Impossible de mettre à jour la suspension du compte.")
+		return
+	}
+
+	action := "USER_REACTIVATED"
+	if req.Suspend {
+		action = "USER_SUSPENDED"
+	}
+	_, _ = h.db.Exec(r.Context(), `
+		INSERT INTO public.admin_audit_logs (actor_id, actor_role, action, entity_type, entity_id, after_state)
+		VALUES ($1, 'MODERATOR', $2, 'profiles', $3, jsonb_build_object('suspended', $4::boolean))
+	`, actor.ID, action, userID.String(), req.Suspend)
+
+	platform.WriteJSON(w, http.StatusOK, map[string]any{
+		"user_id":      userID,
+		"is_suspended": req.Suspend,
+	})
+}
+

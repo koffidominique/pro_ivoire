@@ -221,30 +221,32 @@ func RequireAuth(verifier *JWKSVerifier, db *pgxpool.Pool) func(http.Handler) ht
 			}
 
 			var isSuspended bool
-			if db != nil {
-				err = db.QueryRow(r.Context(), `SELECT is_suspended FROM public.profiles WHERE id = $1`, userID).Scan(&isSuspended)
-				if err == nil && isSuspended {
-					platform.WriteError(w, http.StatusForbidden, "ACCOUNT_SUSPENDED", "Votre compte est actuellement suspendu.")
-					return
+			err = db.QueryRow(r.Context(), `SELECT is_suspended FROM public.profiles WHERE id = $1`, userID).Scan(&isSuspended)
+			if err != nil {
+				platform.WriteError(w, http.StatusForbidden, "DB_ERROR", "Impossible de vérifier le statut du compte.")
+				return
+			}
+			if isSuspended {
+				platform.WriteError(w, http.StatusForbidden, "ACCOUNT_SUSPENDED", "Votre compte est actuellement suspendu.")
+				return
+			}
+
+			roles := []string{}
+			rows, err := db.Query(r.Context(), `SELECT role::text FROM public.user_roles WHERE user_id = $1`, userID)
+			if err != nil {
+				platform.WriteError(w, http.StatusForbidden, "DB_ERROR", "Impossible de vérifier les rôles du compte.")
+				return
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var roleName string
+				if scanErr := rows.Scan(&roleName); scanErr == nil {
+					roles = append(roles, roleName)
 				}
 			}
 
-			roles := []string{"CLIENT"}
-			if db != nil {
-				rows, err := db.Query(r.Context(), `SELECT role::text FROM public.user_roles WHERE user_id = $1`, userID)
-				if err == nil {
-					defer rows.Close()
-					var loaded []string
-					for rows.Next() {
-						var roleName string
-						if scanErr := rows.Scan(&roleName); scanErr == nil {
-							loaded = append(loaded, roleName)
-						}
-					}
-					if len(loaded) > 0 {
-						roles = loaded
-					}
-				}
+			if len(roles) == 0 {
+				roles = []string{"CLIENT"} // fallback explicite si aucun rôle en base, un utilisateur de base est un client
 			}
 
 			ctx := context.WithValue(r.Context(), UserContextKey, &AuthenticatedUser{

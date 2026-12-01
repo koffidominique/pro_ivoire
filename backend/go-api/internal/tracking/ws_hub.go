@@ -104,7 +104,7 @@ func (h *Hub) RecordAndBroadcast(ctx context.Context, update GPSUpdate) error {
 	return nil
 }
 
-func (h *Hub) HandleWebSocket(verifier *auth.JWKSVerifier) http.HandlerFunc {
+func (h *Hub) HandleWebSocket() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		interventionID, err := uuid.Parse(chi.URLParam(r, "id"))
 		if err != nil {
@@ -112,14 +112,31 @@ func (h *Hub) HandleWebSocket(verifier *auth.JWKSVerifier) http.HandlerFunc {
 			return
 		}
 
-		token := r.URL.Query().Get("token")
-		if token == "" {
-			platform.WriteError(w, http.StatusUnauthorized, "MISSING_TOKEN", "Jeton WebSocket requis.")
+		ticketStr := r.URL.Query().Get("ticket")
+		if ticketStr == "" {
+			platform.WriteError(w, http.StatusUnauthorized, "MISSING_TICKET", "Ticket WebSocket requis.")
 			return
 		}
-		userID, err := verifier.VerifyToken(r.Context(), token)
+		ticketID, err := uuid.Parse(ticketStr)
 		if err != nil {
-			platform.WriteError(w, http.StatusUnauthorized, "INVALID_TOKEN", "Jeton WebSocket invalide.")
+			platform.WriteError(w, http.StatusUnauthorized, "INVALID_TICKET", "Format du ticket WebSocket invalide.")
+			return
+		}
+
+		var userID uuid.UUID
+		if h.db != nil {
+			err = h.db.QueryRow(r.Context(), `
+				UPDATE public.ws_tickets
+				SET used_at = now()
+				WHERE id = $1 AND intervention_id = $2 AND used_at IS NULL AND expires_at > now()
+				RETURNING user_id
+			`, ticketID, interventionID).Scan(&userID)
+			if err != nil {
+				platform.WriteError(w, http.StatusUnauthorized, "TICKET_EXPIRED_OR_USED", "Ticket WebSocket expiré ou déjà utilisé.")
+				return
+			}
+		} else {
+			platform.WriteError(w, http.StatusServiceUnavailable, "DB_NOT_CONFIGURED", "Base de données indisponible.")
 			return
 		}
 

@@ -11,3 +11,18 @@ services:
       - TZ=Africa/Abidjan
       - PORT=8080
     restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - TZ=Africa/Abidjan
+    depends_on:
+      - go-api
+    restart: unless-stopped
+

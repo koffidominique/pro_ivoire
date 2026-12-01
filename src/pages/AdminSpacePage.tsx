@@ -50,8 +50,8 @@ export const AdminSpacePage: React.FC = () => {
     complaints,
     reviews,
     auditLogs,
-    claimedAdminPasswordHash,
-    claimFirstRunAdmin,
+    
+    
     verifyProfessionalByAdmin,
     toggleClientSuspension,
     addCategory,
@@ -134,19 +134,11 @@ export const AdminSpacePage: React.FC = () => {
         setAuthError(`Authentification Webmaster refusée : ${error.message}`);
         return;
       }
-      setCurrentUser('user-admin-demo');
+      window.location.reload();
       return;
+    } else {
+      setAuthError('Base de données Supabase non configurée. Impossible de se connecter en admin.');
     }
-
-    if (!webmasterEmail.includes('@') || webmasterSecret.length < 8) {
-      setAuthError('Saisissez un e-mail webmaster valide et un secret d’au moins 8 caractères.');
-      return;
-    }
-
-    if (!claimedAdminPasswordHash) {
-      claimFirstRunAdmin(webmasterEmail.trim());
-    }
-    setCurrentUser('user-admin-demo');
   };
 
   const handleExportCsv = () => {
@@ -208,7 +200,7 @@ export const AdminSpacePage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {claimedAdminPasswordHash || isSupabaseConfigured
+                {isSupabaseConfigured
                   ? 'Mot de passe / Secret console'
                   : 'Définir le secret Webmaster initial (min. 8 car.)'}
               </label>

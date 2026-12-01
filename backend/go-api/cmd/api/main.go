@@ -19,6 +19,7 @@ import (
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/config"
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/interventions"
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/platform"
+	"github.com/ivoirepro/services-ci/backend/go-api/internal/professionals"
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/quotes"
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/reviews"
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/search"
@@ -42,7 +43,7 @@ func main() {
 		}
 		defer db.Close()
 	} else {
-		logger.Warn("SUPABASE_DATABASE_URL absente : démarrage en mode dégradé sans pool SQL")
+		logger.Error("SUPABASE_DATABASE_URL absente : démarrage impossible"); os.Exit(1)
 	}
 
 	verifier := auth.NewJWKSVerifier(cfg.SupabaseJWKSURL, cfg.JWTIssuer, cfg.JWTAudience)
@@ -55,6 +56,10 @@ func main() {
 	reviewHandler := reviews.NewHandler(db)
 	adminHandler := admin.NewHandler(db)
 	searchHandler := search.NewHandler(db)
+	profileHandler := auth.NewProfileHandler(db)
+	professionalHandler := professionals.NewHandler(db)
+
+	ticketHandler := tracking.NewTicketHandler(db)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -72,12 +77,27 @@ func main() {
 				"currency": "XOF",
 			})
 		})
+		
+		api.Get("/ready", func(w http.ResponseWriter, r *http.Request) {
+			if db == nil {
+				platform.WriteError(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Database not configured")
+				return
+			}
+			err := db.Ping(r.Context())
+			if err != nil {
+				platform.WriteError(w, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", "Database ping failed")
+				return
+			}
+			platform.WriteJSON(w, http.StatusOK, map[string]any{
+				"status": "ready",
+			})
+		})
 
 		api.Get("/search/professionals", searchHandler.Professionals)
 		api.Get("/search/categories", searchHandler.Categories)
 		api.Get("/search/nearby", searchHandler.Nearby)
 
-		api.Get("/ws/interventions/{id}/tracking", trackingHub.HandleWebSocket(verifier))
+		api.Get("/ws/interventions/{id}/tracking", trackingHub.HandleWebSocket())
 
 		api.Group(func(priv chi.Router) {
 			priv.Use(auth.RequireAuth(verifier, db))
@@ -86,6 +106,12 @@ func main() {
 				u, _ := auth.UserFromContext(r.Context())
 				platform.WriteJSON(w, http.StatusOK, u)
 			})
+			priv.Post("/auth/profile", profileHandler.UpsertProfile)
+
+			priv.Post("/professionals/register", professionalHandler.Register)
+			priv.Get("/professionals/me", professionalHandler.GetMe)
+
+			priv.Post("/interventions/{id}/ws-ticket", ticketHandler.CreateTicket)
 
 			priv.Post("/interventions", intHandler.Create)
 			priv.Post("/interventions/{id}/accept", intHandler.Accept)
@@ -98,6 +124,7 @@ func main() {
 
 			priv.Post("/interventions/{id}/quotes", quoteHandler.CreateQuote)
 			priv.Post("/quotes/{id}/accept", quoteHandler.AcceptQuote)
+			priv.Post("/quotes/{id}/reject", quoteHandler.RejectQuote)
 
 			priv.Post("/interventions/{id}/cash-payment", cashHandler.ReportByPro)
 			priv.Post("/cash-payments/{id}/confirm", cashHandler.ConfirmByClient)
@@ -109,6 +136,7 @@ func main() {
 				adm.Use(auth.RequireAnyRole("SUPER_ADMIN", "ADMIN", "MODERATOR", "CASHIER"))
 				adm.Get("/admin/dashboard", searchHandler.AdminSummary)
 				adm.Post("/admin/professionals/{id}/verify", adminHandler.VerifyProfessional)
+				adm.Post("/admin/users/{id}/suspend", adminHandler.ToggleUserSuspension)
 				adm.Post("/admin/boost-orders/{id}/activate", boostHandler.ValidateAndActivate)
 			})
 		})

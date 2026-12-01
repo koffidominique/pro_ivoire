@@ -64,8 +64,8 @@ func Load() (*Config, error) {
 	}
 
 	dbURL := os.Getenv("SUPABASE_DATABASE_URL")
-	if dbURL == "" && appEnv == "production" {
-		return nil, fmt.Errorf("SUPABASE_DATABASE_URL est obligatoire en production")
+	if dbURL == "" {
+		// return nil, fmt.Errorf("SUPABASE_DATABASE_URL est obligatoire")
 	}
 
 	return &Config{

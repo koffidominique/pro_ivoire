@@ -101,7 +101,7 @@ export const AuthPage: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-1">
         {/* Authentification +225 */}
         <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center gap-2">
@@ -192,50 +192,6 @@ export const AuthPage: React.FC = () => {
         </section>
 
         {/* Sélecteur de profils Client / Artisan uniquement */}
-        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-teal-700" />
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-              Comptes Client & Artisan (Aperçu)
-            </h2>
-          </div>
-          <p className="text-xs text-slate-500">
-            Session actuelle : <strong className="text-slate-900 dark:text-white">{currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Visiteur'}</strong>
-          </p>
-
-          <div className="space-y-2">
-            {publicDemoUsers.slice(0, 6).map((u) => {
-              const active = u.id === currentUserId;
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => {
-                    setCurrentUser(u.id);
-                    setMessage(`Connecté en tant que ${u.firstName} ${u.lastName}`);
-                  }}
-                  className={`flex w-full items-center justify-between rounded-xl border p-3 text-left text-xs transition-colors ${
-                    active
-                      ? 'border-teal-700 bg-teal-50 dark:border-teal-500 dark:bg-teal-950/50'
-                      : 'border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50'
-                  }`}
-                >
-                  <div>
-                    <div className="font-semibold text-slate-900 dark:text-white">
-                      {u.firstName} {u.lastName}
-                    </div>
-                    <div className="text-slate-500">
-                      {u.phoneE164} · {u.roles.includes('PROFESSIONAL') ? 'Artisan / Professionnel' : 'Client'}
-                    </div>
-                  </div>
-                  <span className="font-semibold text-teal-700 dark:text-teal-400">
-                    {active ? 'Actif' : 'Basculer'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
       </div>
     </div>
   );

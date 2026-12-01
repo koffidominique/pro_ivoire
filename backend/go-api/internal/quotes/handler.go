@@ -161,3 +161,42 @@ func (h *Handler) AcceptQuote(w http.ResponseWriter, r *http.Request) {
 		"total_xof": totalXOF,
 	})
 }
+
+func (h *Handler) RejectQuote(w http.ResponseWriter, r *http.Request) {
+	user, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		platform.WriteError(w, http.StatusUnauthorized, "UNAUTHORIZED", "Authentification requise.")
+		return
+	}
+	quoteID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		platform.WriteError(w, http.StatusBadRequest, "INVALID_ID", "Identifiant invalide.")
+		return
+	}
+	if h.db == nil {
+		platform.WriteError(w, http.StatusServiceUnavailable, "DB_NOT_CONFIGURED", "Base Supabase PostgreSQL non configurée.")
+		return
+	}
+
+	var interventionID uuid.UUID
+	err = h.db.QueryRow(r.Context(), `
+		UPDATE public.intervention_quotes q
+		SET status = 'REJECTED', responded_at = now(), responded_by = $2
+		FROM public.interventions i
+		WHERE q.id = $1 AND q.intervention_id = i.id AND i.client_id = $2 AND q.status = 'PENDING'
+		RETURNING q.intervention_id
+	`, quoteID, user.ID).Scan(&interventionID)
+	if err != nil {
+		platform.WriteError(w, http.StatusForbidden, "QUOTE_REJECT_FAILED", "Impossible de rejeter ce devis.")
+		return
+	}
+
+	_, _ = h.db.Exec(r.Context(), `
+		UPDATE public.interventions SET status = 'QUOTE_REJECTED', updated_at = now() WHERE id = $1
+	`, interventionID)
+
+	platform.WriteJSON(w, http.StatusOK, map[string]any{
+		"quote_id":  quoteID,
+		"status":    "REJECTED",
+	})
+}

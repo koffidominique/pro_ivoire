@@ -62,7 +62,7 @@ interface PersistedSlice {
   favoriteProIds: string[];
   currentUserId: string | null;
   darkMode: boolean;
-  claimedAdminPasswordHash?: string;
+  
   newsletterSubscribers: Array<{
     id: string;
     email: string;
@@ -161,7 +161,7 @@ export interface AppState extends PersistedSlice {
   resolveComplaint: (complaintId: string) => void;
   assignUserRole: (userId: string, role: AppRole, adminName: string) => void;
   markNotificationsRead: (userId: string) => void;
-  claimFirstRunAdmin: (email: string) => void;
+  
   subscribeNewsletter: (input: { email: string; audience: 'CLIENT' | 'PROFESSIONAL'; communeName: string }) => { ok: boolean; error?: string };
   resetDemoWorkspace: () => void;
 }
@@ -188,7 +188,7 @@ const baseSlice: PersistedSlice = {
   favoriteProIds: persisted.favoriteProIds ?? ['pro-1'],
   currentUserId: persisted.currentUserId !== undefined ? persisted.currentUserId : 'user-client-demo',
   darkMode: persisted.darkMode ?? false,
-  claimedAdminPasswordHash: persisted.claimedAdminPasswordHash,
+  
   newsletterSubscribers: persisted.newsletterSubscribers ?? [],
 };
 
@@ -214,7 +214,7 @@ function persistFrom(get: () => AppState) {
     favoriteProIds: s.favoriteProIds,
     currentUserId: s.currentUserId,
     darkMode: s.darkMode,
-    claimedAdminPasswordHash: s.claimedAdminPasswordHash,
+    
     newsletterSubscribers: s.newsletterSubscribers,
   });
 }
@@ -1147,12 +1147,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     persistFrom(get);
   },
 
-  claimFirstRunAdmin: (email) => {
-    set((s) => ({
-      claimedAdminPasswordHash: `claimed:${email}:${Date.now()}`,
-    }));
-    persistFrom(get);
-  },
 
   subscribeNewsletter: ({ email, audience, communeName }) => {
     const clean = email.trim().toLowerCase();

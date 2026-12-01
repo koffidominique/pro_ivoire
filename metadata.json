@@ -1,0 +1,6 @@
+{
+  "name": "IvoirePro Services — Marketplace Artisans & Techniciens CI",
+  "description": "Plateforme ivoirienne de mise en relation géolocalisée avec des artisans et techniciens vérifiés à Abidjan et en Côte d'Ivoire. Devis transparents, suivi GPS en direct et règlement en espèces.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,124 @@
+openapi: 3.1.0
+info:
+  title: IvoirePro Services CI — API Go
+  version: 1.0.0
+  description: API REST & WebSocket Golang pour la marketplace de services à domicile en Côte d'Ivoire (Abidjan & régions). Paiements en espèces uniquement (XOF).
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Environnement local
+paths:
+  /health:
+    get:
+      summary: État de santé du serveur Go
+      responses:
+        '200':
+          description: Serveur opérationnel
+  /search/professionals:
+    get:
+      summary: Recherche géolocalisée des professionnels approuvés et actifs
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number }
+        - name: lng
+          in: query
+          required: true
+          schema: { type: number }
+        - name: radius_km
+          in: query
+          schema: { type: number, default: 15 }
+        - name: category_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: commune_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: available_now
+          in: query
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Liste des professionnels correspondants (PostGIS ST_DWithin)
+  /search/categories:
+    get:
+      summary: Liste des métiers actifs configurés
+      responses:
+        '200':
+          description: Catégories actives
+  /interventions:
+    post:
+      summary: Soumettre une demande d'intervention géolocalisée
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201':
+          description: Dossier d'intervention créé
+  /interventions/{id}/accept:
+    post:
+      summary: Acceptation atomique d'une mission (anti double affectation)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Mission attribuée
+        '409':
+          description: Déjà attribuée à un autre professionnel
+  /interventions/{id}/en-route:
+    post:
+      summary: Démarrer le trajet « Je suis en route »
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut EN_ROUTE }
+  /interventions/{id}/arrived:
+    post:
+      summary: Signaler l'arrivée « Je suis arrivé »
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut ARRIVED }
+  /interventions/{id}/quotes:
+    post:
+      summary: Envoyer un devis détaillé (main-d'œuvre, matériel, déplacement)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Devis créé }
+  /quotes/{id}/accept:
+    post:
+      summary: Accepter le devis (devient immuable)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Devis accepté }
+  /interventions/{id}/cash-payment:
+    post:
+      summary: Déclarer l'encaissement en espèces (CASH_ONLY)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Encaissement déclaré }
+  /cash-payments/{id}/confirm:
+    post:
+      summary: Confirmer le règlement en espèces côté client
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Règlement confirmé, dossier clôturé }
+  /boost-orders:
+    post:
+      summary: Commander une formule de visibilité Boost
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Commande enregistrée (en attente d'encaissement espèces) }
+  /admin/professionals/{id}/verify:
+    post:
+      summary: Approuver, rejeter ou suspendre un professionnel (SuperAdmin/Admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Statut mis à jour et historisé }
+  /admin/boost-orders/{id}/activate:
+    post:
+      summary: Activer un boost après vérification d'encaissement espèces
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Boost activé }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

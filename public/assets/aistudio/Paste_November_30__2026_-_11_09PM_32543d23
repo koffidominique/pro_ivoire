@@ -1,0 +1,1765 @@
+# PROMPT MASTER — MARKETPLACE SERVICES CI
+## Version 2.0 — Architecture Go + Supabase + React + TypeScript
+
+**Projet :** Marketplace de mise en relation entre particuliers et professionnels en Côte d'Ivoire  
+**Zone de lancement :** Abidjan et ses communes  
+**Objectif :** Construire une plateforme commerciale opérationnelle, évolutive et connectée, permettant de trouver, contacter, réserver et suivre des professionnels pour des interventions à domicile.
+
+---
+
+# 1. TON RÔLE ET TA MISSION
+
+Tu interviens comme une équipe technique multidisciplinaire composée de :
+
+- Software Architect Senior.
+- Expert Backend Golang.
+- Expert Supabase et PostgreSQL.
+- Développeur React / TypeScript Senior.
+- Expert Tailwind CSS et UX/UI.
+- Expert Google Maps Platform.
+- Ingénieur géolocalisation GPS et WebSocket.
+- Expert sécurité applicative.
+- Ingénieur DevOps et Cloud.
+
+Ta mission est de construire une véritable marketplace professionnelle, prête à être exploitée commercialement.
+
+La plateforme doit permettre aux particuliers de trouver des professionnels autour d'eux, de demander des interventions, de recevoir des devis, de suivre leurs déplacements et de régler directement les prestations en espèces.
+
+Elle doit également permettre aux professionnels de gérer leur activité, leurs interventions, leurs publications, leur profil commercial et leurs promotions.
+
+Enfin, un espace SuperAdmin doit permettre de contrôler et d'administrer l'ensemble de la plateforme.
+
+**Tu dois développer une application fonctionnelle, pas une simple démonstration graphique.**
+
+---
+
+# 2. VISION DU PRODUIT
+
+Construire une plateforme inspirée des meilleures expériences de marketplace de services à domicile et de mobilité, avec une expérience de recherche et de géolocalisation comparable à Uber, adaptée aux artisans et techniciens.
+
+La plateforme sera initialement consacrée à Abidjan.
+
+Les métiers initiaux comprennent :
+
+- Électricité.
+- Plomberie.
+- Froid et climatisation.
+- Mécanique automobile.
+- Mécanique moto.
+- Menuiserie.
+- Serrurerie.
+- Maçonnerie.
+- Peinture.
+- Carrelage.
+- Réparation électroménager.
+- Informatique.
+- Téléphonie.
+- Installation de caméras.
+- Installation solaire.
+- Nettoyage.
+- Jardinage.
+- Déménagement.
+- Autres métiers configurables.
+
+Aucune catégorie ne doit être définitivement imposée dans le code.
+
+Le SuperAdmin doit pouvoir administrer librement les métiers, les spécialités et les zones de couverture.
+
+### Paramètres régionaux
+
+- Langue : français.
+- Pays : Côte d'Ivoire.
+- Indicatif : +225.
+- Devise : XOF.
+- Fuseau horaire : Africa/Abidjan.
+- Format de date : jour/mois/année.
+- Format monétaire : FCFA.
+
+---
+
+# 3. STACK TECHNIQUE OBLIGATOIRE
+
+Ne pas remplacer les technologies ci-dessous par une architecture différente sans justification technique majeure.
+
+## Backend — Golang
+
+- Go, version stable maintenue au moment du développement.
+- API REST.
+- Architecture modulaire.
+- Gin ou Chi pour le routage HTTP, avec préférence pour une architecture légère et maintenable.
+- pgx pour les connexions PostgreSQL.
+- sqlc pour générer les accès typés à la base lorsque pertinent.
+- WebSocket pour le temps réel.
+- Middleware d'authentification et d'autorisation.
+- Validation des entrées.
+- Journalisation structurée.
+- Gestion centralisée des erreurs.
+- Documentation OpenAPI/Swagger.
+
+Go est le seul backend métier de l'application.
+
+Ne pas créer un backend parallèle en Node.js, Express ou PHP.
+
+Node.js peut uniquement intervenir dans les outils de développement et de construction du frontend.
+
+## Base de données et services cloud — Supabase
+
+Utiliser un projet Supabase réel comprenant :
+
+1. Supabase PostgreSQL.
+2. Supabase Auth.
+3. Supabase Storage.
+4. Supabase Realtime.
+5. Extension PostGIS.
+6. Supabase CLI pour les migrations.
+7. Row Level Security (RLS).
+
+Supabase constitue l'infrastructure cloud centrale de la plateforme.
+
+Ne pas utiliser SQLite ou MongoDB comme base de données principale.
+
+Ne pas remplacer Supabase par une base installée localement.
+
+## Frontend — React
+
+- React.
+- TypeScript.
+- Vite.
+- Tailwind CSS.
+- React Router.
+- TanStack Query pour la gestion des requêtes et du cache.
+- React Hook Form.
+- Zod pour la validation des formulaires.
+- Zustand si nécessaire pour les états globaux.
+- Lucide Icons.
+- Bibliothèque de composants accessible et cohérente.
+
+Utiliser le SDK officiel `@supabase/supabase-js` pour les fonctions frontend autorisées, particulièrement Auth et les abonnements Realtime.
+
+L'application doit être responsive et installable en PWA.
+
+## Application mobile
+
+Le MVP peut utiliser React + TypeScript + PWA pour les trois espaces.
+
+Prévoir un empaquetage Capacitor pour l'espace professionnel afin d'accéder aux fonctionnalités GPS natives.
+
+Le système de géolocalisation en arrière-plan doit utiliser une intégration native compatible Android et iOS.
+
+Une simple PWA ne doit jamais être présentée comme garantissant le suivi GPS en arrière-plan lorsque le système d'exploitation suspend le navigateur.
+
+## Cartographie
+
+Google Maps Platform :
+
+- Maps JavaScript API.
+- Google Maps SDK Android/iOS.
+- Places API.
+- Geocoding API.
+- Routes API.
+
+Utiliser les API selon les services réellement nécessaires et leur tarification.
+
+## Architecture technique cible
+
+CLIENT REACT + TYPESCRIPT
+PROFESSIONNEL REACT + TYPESCRIPT / CAPACITOR
+SUPERADMIN REACT + TYPESCRIPT
+             |
+             v
+       API REST GO
+             |
+       AUTHENTIFICATION
+       AUTORISATION
+       LOGIQUE MÉTIER
+       WEBSOCKET
+             |
+             v
+       SUPABASE CLOUD
+       PostgreSQL
+       PostGIS
+       Supabase Auth
+       Supabase Storage
+       Supabase Realtime
+
+Google Maps et les services GPS sont intégrés aux interfaces et au backend selon leurs responsabilités.
+
+---
+
+# 4. RÈGLES D'ARCHITECTURE SUPABASE
+
+Cette section est obligatoire.
+
+Ne pas utiliser Supabase comme un simple hébergement de base de données sans exploiter ses capacités.
+
+## 4.1 Supabase Auth
+
+Supabase Auth gère :
+
+- Inscription.
+- Connexion.
+- Déconnexion.
+- Sessions.
+- Renouvellement des tokens.
+- Réinitialisation du mot de passe.
+- Vérification du compte.
+- OTP téléphonique si un fournisseur SMS compatible est configuré.
+
+Le téléphone avec indicatif +225 doit être un identifiant privilégié.
+
+L'adresse e-mail peut être facultative selon le parcours retenu.
+
+Le frontend récupère la session Supabase et transmet l'Access Token au backend Go.
+
+Format :
+
+Authorization: Bearer ACCESS_TOKEN
+
+Go doit vérifier cryptographiquement les JWT Supabase à partir des clés publiques JWKS, avec contrôle de la signature, de l'émetteur, de l'audience, de la date d'expiration et des claims nécessaires.
+
+Gérer la rotation des clés et le renouvellement des sessions.
+
+Ne jamais accepter un rôle ou un statut professionnel transmis librement par le frontend.
+
+La vérification du statut et des autorisations doit être faite côté serveur.
+
+## 4.2 Séparation des responsabilités
+
+Le backend Go est responsable de :
+
+- Toutes les opérations métier.
+- La validation des interventions.
+- L'affectation des missions.
+- Les changements de statut.
+- Les devis.
+- Les paiements déclarés.
+- Les promotions.
+- Les validations administratives.
+- Les calculs financiers.
+- La recherche géographique.
+- L'autorisation des utilisateurs.
+
+Supabase est responsable des services cloud et du stockage des données.
+
+Le frontend ne doit pas interroger directement les tables métier pour contourner le backend.
+
+Les abonnements directs Supabase Realtime sont autorisés uniquement pour les usages explicitement protégés.
+
+## 4.3 Sécurité RLS
+
+Activer Row Level Security sur toutes les tables exposées.
+
+Écrire et tester les politiques nécessaires.
+
+Exemples :
+
+- Un client ne consulte que ses propres informations.
+- Un professionnel ne modifie que son propre profil.
+- Un professionnel ne consulte que les missions qui lui sont accessibles.
+- Les pièces d'identité restent privées.
+- Les documents confidentiels ne sont accessibles qu'aux personnes autorisées.
+- Les administrateurs disposent des droits attribués à leur rôle.
+
+Ne jamais considérer le frontend comme une frontière de sécurité.
+
+Ne jamais exposer une clé Supabase `service_role` ou `secret` dans React, dans le bundle JavaScript, dans une application mobile ou dans GitHub.
+
+Pour le backend Go, utiliser des identifiants serveur conservés dans un gestionnaire de secrets ou des variables d'environnement sécurisées.
+
+Privilégier une connexion PostgreSQL de moindre privilège. Lorsque l'architecture utilise des politiques RLS, transmettre le contexte utilisateur dans les transactions autorisées et tester les politiques. Les opérations administratives privilégiées doivent passer par des services Go contrôlés et audités.
+
+## 4.4 Supabase Storage
+
+Créer les buckets suivants :
+
+- `avatars`
+- `professional-portfolio`
+- `service-images`
+- `intervention-attachments`
+- `identity-documents`
+- `payment-receipts`
+
+Règles :
+
+Les photos publiques du catalogue peuvent être diffusées publiquement lorsque cela est autorisé.
+
+Les documents d'identité restent privés.
+
+Les justificatifs financiers restent protégés.
+
+Utiliser des URL signées temporaires pour les fichiers privés.
+
+Contrôler les formats, tailles et types de fichiers.
+
+## 4.5 Supabase Realtime
+
+Utiliser Realtime pour :
+
+- Notifications de nouvelles demandes.
+- Changements de statut.
+- Informations de mission.
+- Alertes.
+- Actualisation des tableaux de bord.
+- Présence lorsque nécessaire.
+
+Pour les déplacements GPS fréquents, privilégier le WebSocket géré par Go, afin de contrôler l'authentification, les autorisations, la fréquence des messages et la diffusion ciblée.
+
+Ne pas enregistrer chaque micro-variation GPS dans PostgreSQL sans stratégie de limitation.
+
+Utiliser Supabase Realtime Broadcast pour les événements adaptés, et éviter de dépendre de Postgres Changes comme canal principal d'un flux GPS à haute fréquence.
+
+## 4.6 Migrations
+
+Utiliser Supabase CLI.
+
+Toutes les migrations SQL doivent être versionnées dans le dépôt.
+
+Créer les fichiers dans :
+
+`supabase/migrations/`
+
+Créer des données initiales reproductibles dans :
+
+`supabase/seed.sql`
+
+Ne jamais modifier la base de production manuellement sans migration correspondante.
+
+---
+
+# 5. ARCHITECTURE DU PROJET
+
+Créer un monorepo structuré.
+
+Exemple :
+
+```text
+marketplace-services-ci/
+│
+├── apps/
+│   ├── web/
+│   │   ├── src/
+│   │   │   ├── app/
+│   │   │   ├── pages/
+│   │   │   ├── components/
+│   │   │   ├── layouts/
+│   │   │   ├── hooks/
+│   │   │   ├── services/
+│   │   │   ├── stores/
+│   │   │   ├── routes/
+│   │   │   ├── features/
+│   │   │   └── types/
+│   │   └── ...
+│   │
+│   └── professional-mobile/
+│       └── ...
+│
+├── backend/
+│   └── go-api/
+│       ├── cmd/
+│       ├── internal/
+│       │   ├── auth/
+│       │   ├── users/
+│       │   ├── professionals/
+│       │   ├── clients/
+│       │   ├── categories/
+│       │   ├── services/
+│       │   ├── geography/
+│       │   ├── search/
+│       │   ├── interventions/
+│       │   ├── assignments/
+│       │   ├── tracking/
+│       │   ├── quotes/
+│       │   ├── cashpayments/
+│       │   ├── boosts/
+│       │   ├── reviews/
+│       │   ├── complaints/
+│       │   ├── notifications/
+│       │   ├── storage/
+│       │   ├── admin/
+│       │   ├── reports/
+│       │   └── platform/
+│       ├── migrations/
+│       ├── tests/
+│       └── go.mod
+│
+├── packages/
+│   ├── shared-types/
+│   ├── api-client/
+│   └── design-system/
+│
+├── supabase/
+│   ├── migrations/
+│   ├── seed.sql
+│   └── tests/
+│
+├── infrastructure/
+│   ├── docker/
+│   └── deployment/
+│
+├── docs/
+│   ├── architecture.md
+│   ├── database.md
+│   ├── api.md
+│   ├── security.md
+│   ├── google-maps.md
+│   └── deployment.md
+│
+├── .env.example
+├── docker-compose.yml
+└── README.md
+```
+
+Adapter cette structure à la réalité du dépôt, sans multiplier les couches artificiellement.
+
+---
+
+# 6. LES TROIS ESPACES DE LA PLATEFORME
+
+## ESPACE 1 — CLIENT
+
+Créer un espace client moderne, intuitif et accessible.
+
+### Fonctionnalités
+
+- Inscription.
+- Connexion.
+- Modification du profil.
+- Recherche des professionnels.
+- Filtrage par métier.
+- Filtrage par commune.
+- Filtrage par quartier.
+- Recherche géographique.
+- Consultation des profils.
+- Consultation des tarifs.
+- Galerie des prestations.
+- Favoris.
+- Demande d'intervention.
+- Ajout de photos.
+- Localisation du lieu d'intervention.
+- Suivi GPS.
+- Consultation des devis.
+- Acceptation des devis.
+- Historique des prestations.
+- Confirmation de paiement en espèces.
+- Avis et commentaires.
+- Réclamations.
+- Notifications.
+
+### Page d'accueil
+
+Créer une page d'accueil commerciale.
+
+Éléments :
+
+1. Logo.
+2. Barre de recherche.
+3. Géolocalisation.
+4. Catégories populaires.
+5. Professionnels disponibles.
+6. Professionnels proches.
+7. Prestataires sponsorisés clairement identifiés.
+8. Services populaires.
+9. Comment fonctionne la plateforme.
+10. Appel à l'inscription professionnelle.
+
+### Recherche
+
+Filtres :
+
+- Métier.
+- Spécialité.
+- Commune.
+- Quartier.
+- Distance.
+- Disponibilité.
+- Note.
+- Profil vérifié.
+- Type de tarification.
+
+Le client peut utiliser la liste ou la carte.
+
+Ne pas afficher de fausses distances ou disponibilités.
+
+---
+
+## ESPACE 2 — PROFESSIONNEL
+
+Créer un espace professionnel dédié à la gestion de l'activité.
+
+### 6.2.1 Inscription
+
+Formulaire organisé par étapes.
+
+IDENTITÉ :
+- Nom.
+- Prénoms.
+- Nom commercial.
+- Téléphone.
+- E-mail facultatif.
+- Photo de profil.
+- Justificatif d'identité.
+
+ACTIVITÉ :
+- Métier.
+- Spécialités.
+- Expérience.
+- Description.
+- Qualifications éventuelles.
+- Photos de réalisations.
+
+LOCALISATION :
+- Commune.
+- Quartier.
+- Adresse de référence.
+- Coordonnées GPS.
+- Rayon de déplacement.
+- Zones couvertes.
+
+DISPONIBILITÉ :
+- Jours.
+- Horaires.
+- Disponible maintenant.
+- Disponible sur rendez-vous.
+- Interventions urgentes.
+- Indisponibilité temporaire.
+
+### 6.2.2 Validation
+
+Statuts :
+
+- DRAFT.
+- PENDING_REVIEW.
+- UNDER_REVIEW.
+- APPROVED.
+- REJECTED.
+- SUSPENDED.
+
+Un compte professionnel en attente ne doit pas apparaître comme prestataire validé.
+
+Le SuperAdmin peut approuver, rejeter, demander des compléments ou suspendre le compte.
+
+Toutes les actions sont historisées.
+
+### 6.2.3 Dashboard professionnel
+
+Indicateurs :
+
+- Demandes reçues.
+- Nouvelles missions.
+- Missions acceptées.
+- Missions en cours.
+- Missions terminées.
+- Missions annulées.
+- Revenus déclarés.
+- Avis.
+- Note moyenne.
+- Vues du profil.
+- Demandes issues des publications.
+- Promotions actives.
+
+### 6.2.4 Menu professionnel
+
+1. Tableau de bord.
+2. Demandes reçues.
+3. Mes interventions.
+4. Calendrier.
+5. Mes services.
+6. Mes publications.
+7. Mes réalisations.
+8. Disponibilités.
+9. Localisation.
+10. Revenus.
+11. Avis clients.
+12. Booster mon profil.
+13. Statistiques.
+14. Mon profil.
+15. Paramètres.
+
+### 6.2.5 Publication de services
+
+Le professionnel peut proposer différentes prestations.
+
+Chaque prestation contient :
+
+- Titre.
+- Description.
+- Métier.
+- Spécialité.
+- Photos.
+- Prix fixe ou indicatif.
+- Mention « Sur devis ».
+- Durée estimative.
+- Disponibilité.
+- Zone couverte.
+- Statut.
+
+Créer, modifier, désactiver et supprimer une publication selon les règles de modération.
+
+### 6.2.6 Publications commerciales
+
+Créer une fonctionnalité permettant de publier :
+
+- Réalisations.
+- Photos avant/après.
+- Chantiers terminés.
+- Prestations.
+- Spécialités.
+- Offres commerciales.
+
+Les publications doivent être liées au profil professionnel.
+
+---
+
+## ESPACE 3 — SUPERADMIN
+
+Créer un back-office global.
+
+Le SuperAdmin est le responsable principal de la plateforme.
+
+### Tableau de bord
+
+Afficher :
+
+- Clients inscrits.
+- Professionnels inscrits.
+- Professionnels validés.
+- Dossiers en attente.
+- Comptes suspendus.
+- Prestations publiées.
+- Publications.
+- Interventions du jour.
+- Interventions en cours.
+- Interventions terminées.
+- Réclamations.
+- Promotions actives.
+- Encaissements de la plateforme.
+- Répartition géographique.
+
+Prévoir des graphiques et filtres temporels.
+
+### Gestion des professionnels
+
+CRUD et actions :
+
+- Consulter.
+- Rechercher.
+- Filtrer.
+- Valider.
+- Rejeter.
+- Demander un complément.
+- Suspendre.
+- Réactiver.
+- Consulter les documents.
+- Consulter les prestations.
+- Consulter les avis.
+- Consulter les missions.
+- Consulter les statistiques.
+
+### Gestion des clients
+
+- Consultation.
+- Recherche.
+- Historique.
+- Gestion des signalements.
+- Suspension.
+- Réactivation.
+
+### Gestion des catégories
+
+- Création.
+- Modification.
+- Suppression contrôlée.
+- Activation.
+- Désactivation.
+- Icônes.
+- Images.
+- Sous-catégories.
+- Ordre d'affichage.
+
+### Gestion des interventions
+
+- Vue globale.
+- Filtres avancés.
+- Carte des interventions.
+- Historique.
+- Devis.
+- Montants.
+- Annulations.
+- Contestations.
+- Exports.
+
+### Gestion des promotions
+
+- Formules.
+- Tarifs.
+- Durées.
+- Activations.
+- Expirations.
+- Encaissements.
+- Historique.
+
+### Gestion des paramètres
+
+- Identité de la plateforme.
+- Logo.
+- Coordonnées.
+- Catégories.
+- Géographie.
+- Zones de couverture.
+- Notifications.
+- Règles métiers.
+- Formules.
+- Conditions d'utilisation.
+- Politique de confidentialité.
+- Paramètres Google Maps.
+
+### Gestion des rôles
+
+Prévoir les rôles suivants :
+
+- CLIENT.
+- PROFESSIONAL.
+- SUPER_ADMIN.
+- ADMIN.
+- MODERATOR.
+- CASHIER.
+
+Le SuperAdmin peut gérer les comptes administratifs secondaires, les permissions et les accès.
+
+Un administrateur ne doit accéder qu'aux fonctionnalités autorisées.
+
+Le compte SuperAdmin initial doit être créé par une procédure sécurisée de bootstrap ou d'invitation. Ne jamais créer un mot de passe administrateur public ou codé en dur.
+
+---
+
+# 7. GOOGLE MAPS ET GÉOLOCALISATION
+
+Fonctionnalité prioritaire.
+
+Créer une expérience de suivi géographique comparable à Uber.
+
+### Étape 1 : Localisation client
+
+Le client peut :
+
+- Autoriser le GPS.
+- Saisir son adresse.
+- Sélectionner sa commune.
+- Sélectionner son quartier.
+- Positionner un marqueur.
+- Confirmer l'emplacement.
+
+### Étape 2 : Recherche
+
+Le backend recherche les professionnels :
+
+- Validés.
+- Actifs.
+- Correspondant au métier.
+- Disponibles.
+- Couvrant la zone.
+- Situés dans le rayon demandé.
+
+Utiliser les capacités PostGIS.
+
+### Étape 3 : Acceptation
+
+Le professionnel reçoit la demande et peut l'accepter ou la refuser.
+
+L'affectation doit être atomique afin d'éviter les doubles réservations.
+
+### Étape 4 : Déplacement
+
+Le professionnel clique sur « Je suis en route ».
+
+L'application mobile :
+- Active la localisation autorisée.
+- Envoie la position GPS au backend Go.
+- Maintient une connexion temps réel sécurisée.
+- Transmet les mises à jour à une fréquence adaptée.
+
+Le client visualise :
+- Le professionnel.
+- Sa position.
+- L'itinéraire.
+- La distance restante.
+- Le temps estimé.
+- La dernière actualisation.
+
+### Étape 5 : Arrivée
+
+Le professionnel clique sur « Je suis arrivé ».
+
+Le client est notifié.
+
+### Étape 6 : Fin
+
+Le professionnel termine l'intervention.
+
+Le suivi GPS est désactivé automatiquement.
+
+### Architecture du tracking
+
+- GPS mobile.
+- API Go.
+- WebSocket Go.
+- Supabase PostgreSQL.
+- PostGIS.
+- Google Maps.
+- Supabase Realtime pour les événements adaptés.
+
+Prévoir :
+- Authentification de chaque connexion.
+- Contrôle de la mission associée.
+- Gestion des déconnexions.
+- Reconnexion automatique.
+- Dernière position connue.
+- Anti-usurpation raisonnable.
+- Limitation du débit.
+- Gestion de la consommation batterie.
+- Nettoyage des anciennes positions.
+
+Ne jamais conserver inutilement l'intégralité des déplacements.
+
+La localisation précise n'est accessible au client qu'après l'affectation et pendant les phases autorisées de la mission.
+
+### Limitation du GPS web
+
+Le suivi en arrière-plan doit être vérifié sur de véritables appareils Android et iOS.
+
+Ne pas valider cette fonctionnalité uniquement avec le simulateur de navigateur desktop.
+
+---
+
+# 8. GESTION DES INTERVENTIONS
+
+Chaque demande devient un dossier identifiable.
+
+### Workflow
+
+1. DRAFT.
+2. SUBMITTED.
+3. SEARCHING.
+4. OFFERED.
+5. ACCEPTED.
+6. EN_ROUTE.
+7. ARRIVED.
+8. DIAGNOSIS.
+9. QUOTE_PENDING.
+10. QUOTE_ACCEPTED.
+11. IN_PROGRESS.
+12. COMPLETED_PENDING_CONFIRMATION.
+13. PAYMENT_REPORTED.
+14. CLOSED.
+
+Autres états :
+
+- DECLINED.
+- EXPIRED.
+- CANCELLED.
+- QUOTE_REJECTED.
+- DISPUTED.
+
+Le backend doit contrôler strictement les transitions.
+
+### Informations du dossier
+
+- Référence.
+- Client.
+- Professionnel.
+- Catégorie.
+- Service.
+- Description.
+- Photos.
+- Adresse.
+- GPS.
+- Date.
+- Rendez-vous.
+- Statut.
+- Historique.
+- Devis.
+- Montant final.
+- Paiement.
+- Avis.
+
+### Devis
+
+Le professionnel peut envoyer un devis comprenant :
+
+- Main-d'œuvre.
+- Matériel.
+- Déplacement.
+- Autres frais.
+- Montant total.
+- Durée.
+- Conditions.
+
+Le client accepte ou refuse.
+
+Aucun supplément ne peut être facturé sans accord.
+
+Conserver un historique immuable des versions acceptées.
+
+---
+
+# 9. PAIEMENTS : ESPÈCES UNIQUEMENT
+
+RÈGLE NON NÉGOCIABLE.
+
+Ne pas intégrer de paiement en ligne.
+
+Ne pas intégrer :
+- Orange Money.
+- MTN Money.
+- Wave.
+- Carte bancaire.
+- Paiement bancaire en ligne.
+- Wallet électronique.
+
+### Paiement de la prestation
+
+Le client règle directement le professionnel en espèces.
+
+Le professionnel déclare l'encaissement.
+
+Le client confirme le règlement.
+
+Statuts :
+
+- NOT_REPORTED.
+- REPORTED_BY_PROFESSIONAL.
+- CONFIRMED_BY_CLIENT.
+- DISPUTED.
+
+Gérer les montants partiels si activés.
+
+Ne pas présenter un paiement comme confirmé sans confirmation appropriée.
+
+La plateforme n'encaisse pas les prestations pour le compte des professionnels.
+
+### Paiements de la marketplace
+
+Les promotions et éventuels abonnements professionnels sont payés en espèces auprès de la plateforme ou de ses agents autorisés.
+
+Créer un registre comptable indépendant.
+
+---
+
+# 10. BOOSTER LES PROFILS
+
+Créer un module de monétisation.
+
+Formules configurables :
+
+- BOOST LOCAL.
+- BOOST PREMIUM.
+- BOOST EXCELLENCE.
+
+Pour chaque formule :
+
+- Nom.
+- Description.
+- Prix XOF.
+- Durée.
+- Zones couvertes.
+- Visibilité.
+- Statut.
+
+Le prix et la durée ne doivent pas être codés en dur.
+
+### Workflow
+
+1. Choix de la formule.
+2. Création de la commande.
+3. Paiement en espèces.
+4. Enregistrement par l'agent.
+5. Vérification.
+6. Validation SuperAdmin.
+7. Activation automatique.
+8. Expiration automatique.
+
+Seuls les professionnels approuvés, actifs et non suspendus sont éligibles.
+
+Chaque profil sponsorisé porte la mention « Sponsorisé ».
+
+Le sponsoring ne doit pas annuler les filtres géographiques ou de disponibilité.
+
+Conserver l'historique complet.
+
+---
+
+# 11. AVIS ET RÉPUTATION
+
+Un client ayant une intervention clôturée peut laisser :
+
+- Note de 1 à 5.
+- Commentaire.
+- Photos facultatives.
+
+Le professionnel peut répondre.
+
+Le SuperAdmin peut modérer un avis signalé.
+
+Interdire :
+- Plusieurs avis sur la même intervention.
+- Avis avant prestation.
+- Faux avis administratifs.
+- Manipulation de notes.
+- Avis associés à une prestation non attribuée au client.
+
+---
+
+# 12. BASE DE DONNÉES SUPABASE
+
+Créer les migrations SQL nécessaires.
+
+Tables minimales :
+
+### Authentification et utilisateurs
+- profiles
+- user_roles
+- role_permissions
+- admin_accounts
+- user_sessions_metadata
+
+Les identifiants des profils doivent être reliés aux identifiants Supabase Auth.
+
+### Professionnels
+- professional_profiles
+- professional_documents
+- professional_verification_history
+- professional_skills
+- professional_services
+- professional_service_areas
+- professional_availability
+
+### Catalogue
+- service_categories
+- service_subcategories
+- service_tags
+
+### Géographie
+- countries
+- districts
+- cities
+- communes
+- neighborhoods
+- geographic_zones
+
+### Interventions
+- interventions
+- intervention_assignments
+- intervention_status_history
+- intervention_photos
+- intervention_quotes
+- intervention_quote_items
+- intervention_consents
+
+### Géolocalisation
+- location_sessions
+- location_events
+
+### Paiements
+- cash_payment_records
+- cash_payment_confirmations
+- cash_payment_disputes
+- platform_cash_records
+
+### Promotions
+- boost_plans
+- boost_orders
+- boost_payment_records
+- boost_subscriptions
+
+### Publications
+- professional_posts
+- professional_post_media
+
+### Avis
+- reviews
+- review_responses
+- review_reports
+
+### Assistance
+- complaints
+- complaint_messages
+- user_reports
+
+### Système
+- notifications
+- notification_preferences
+- platform_settings
+- admin_audit_logs
+
+Créer :
+- Clés primaires.
+- Clés étrangères.
+- Index.
+- Contraintes.
+- Index géographiques GiST.
+- Index de recherche.
+- Contraintes d'unicité.
+- Triggers lorsque réellement nécessaires.
+- Politiques RLS.
+- Tests SQL des politiques.
+
+Utiliser PostGIS avec le type geography approprié pour les requêtes de proximité.
+
+Ne pas stocker les coordonnées GPS uniquement sous forme de texte.
+
+Créer une politique de conservation des événements GPS.
+
+---
+
+# 13. API GO
+
+Base :
+
+`/api/v1`
+
+Créer des endpoints organisés par domaine.
+
+### Auth
+- POST /auth/profile
+- GET /auth/me
+- POST /auth/logout
+
+L'authentification principale est assurée par Supabase Auth.
+
+### Clients
+- GET /clients/me
+- PATCH /clients/me
+- GET /clients/me/interventions
+
+### Professionnels
+- POST /professionals/register
+- GET /professionals/me
+- PATCH /professionals/me
+- GET /professionals/:id
+- GET /professionals/me/dashboard
+- PATCH /professionals/me/availability
+
+### Recherche
+- GET /search/professionals
+- GET /search/categories
+- GET /search/nearby
+
+### Services
+- CRUD /services
+- GET /professionals/:id/services
+
+### Interventions
+- POST /interventions
+- GET /interventions
+- GET /interventions/:id
+- POST /interventions/:id/accept
+- POST /interventions/:id/decline
+- POST /interventions/:id/en-route
+- POST /interventions/:id/arrived
+- POST /interventions/:id/start
+- POST /interventions/:id/complete
+- POST /interventions/:id/cancel
+
+### Devis
+- POST /interventions/:id/quotes
+- POST /quotes/:id/accept
+- POST /quotes/:id/reject
+
+### Géolocalisation
+- POST /interventions/:id/location-session
+- POST /interventions/:id/location
+- POST /interventions/:id/location-session/stop
+- GET /interventions/:id/location
+
+Ajouter l'endpoint WebSocket dédié.
+
+### Paiements
+- POST /interventions/:id/cash-payment
+- POST /cash-payments/:id/confirm
+- POST /cash-payments/:id/dispute
+
+### Publications
+- CRUD /posts
+- POST /posts/:id/media
+
+### Promotions
+- GET /boost-plans
+- POST /boost-orders
+- GET /professionals/me/boosts
+
+### Avis
+- POST /interventions/:id/review
+- POST /reviews/:id/response
+- POST /reviews/:id/report
+
+### SuperAdmin
+- GET /admin/dashboard
+- GET /admin/users
+- GET /admin/professionals
+- GET /admin/interventions
+- GET /admin/complaints
+- GET /admin/cash-records
+- GET /admin/reports
+- GET /admin/audit-logs
+
+### Paramètres
+- CRUD /admin/categories
+- CRUD /admin/communes
+- CRUD /admin/neighborhoods
+- CRUD /admin/boost-plans
+- CRUD /admin/settings
+
+Compléter les endpoints manquants pour obtenir une application entièrement fonctionnelle.
+
+Fournir une spécification OpenAPI exploitable par le frontend.
+
+---
+
+# 14. DESIGN ET EXPÉRIENCE UTILISATEUR
+
+Construire une interface PREMIUM.
+
+Le design doit être :
+
+- Professionnel.
+- Serein.
+- Moderne.
+- Élégant.
+- Minimaliste.
+- Fonctionnel.
+- Responsive.
+- Mobile-first.
+
+Utiliser Tailwind CSS comme système de styles principal.
+
+Créer un design system partagé :
+
+- Couleurs.
+- Typographies.
+- Espacements.
+- Icônes.
+- Boutons.
+- Champs.
+- Menus.
+- Modales.
+- Badges.
+- Cartes.
+- Tableaux.
+- Graphiques.
+- Notifications.
+
+Prévoir les thèmes clair et sombre.
+
+### Frontend client
+
+Interface commerciale moderne, avec recherche mise en évidence et parcours de réservation simplifié.
+
+### Frontend professionnel
+
+Dashboard de gestion d'activité avec navigation claire, demandes visibles et commandes rapides.
+
+### Frontend SuperAdmin
+
+Back-office SaaS avec sidebar, tableaux, filtres avancés, graphiques et gestion de données.
+
+### Qualité UX
+
+Chaque fonctionnalité doit intégrer :
+
+- Chargement.
+- État vide.
+- Succès.
+- Erreur.
+- Validation.
+- Confirmation des actions sensibles.
+- Gestion des connexions perdues.
+
+Aucun bouton décoratif.
+
+Aucune page vide présentée comme terminée.
+
+Tous les textes doivent être rédigés en français naturel.
+
+---
+
+# 15. APPLICATION CONNECTÉE ET MODE HORS LIGNE
+
+La plateforme est conçue pour fonctionner principalement en ligne.
+
+Les opérations métier nécessitent une connexion internet.
+
+Mettre en place :
+
+- Gestion des erreurs réseau.
+- Détection des pertes de connexion.
+- Reconnexion contrôlée.
+- Actualisation des données.
+- Messages explicites.
+- Indication des actions en cours.
+- Protection contre les doubles soumissions.
+
+La PWA peut mettre en cache les ressources statiques.
+
+Les brouillons peuvent être sauvegardés localement si leur sécurité et leur synchronisation sont maîtrisées.
+
+Ne jamais enregistrer une intervention, un paiement ou une validation comme confirmé alors que le serveur n'a pas reçu et accepté l'opération.
+
+---
+
+# 16. SÉCURITÉ ET CONFORMITÉ
+
+Mettre en place :
+
+- HTTPS obligatoire.
+- JWT vérifiés.
+- Contrôle des rôles.
+- Permissions par domaine.
+- Validation des entrées.
+- Protection contre injections SQL.
+- Limitation des requêtes.
+- Protection des uploads.
+- Secrets hors Git.
+- Audit administratif.
+- Sauvegardes.
+- Gestion des incidents.
+- Protection des données GPS.
+- Protection des pièces d'identité.
+
+Respecter les exigences applicables de la réglementation ivoirienne relative à la protection des données personnelles.
+
+Préparer :
+- Conditions générales.
+- Politique de confidentialité.
+- Consentement GPS.
+- Politique des avis.
+- Procédure de réclamation.
+- Politique de modération.
+
+Ne pas prétendre à une certification ou à une conformité juridique validée sans contrôle approprié.
+
+---
+
+# 17. NOTIFICATIONS
+
+Créer un système de notifications centralisé.
+
+Événements :
+
+- Inscription.
+- Validation.
+- Rejet.
+- Nouvelle demande.
+- Mission acceptée.
+- Mission refusée.
+- Déplacement commencé.
+- Arrivée.
+- Nouveau devis.
+- Devis accepté.
+- Travaux commencés.
+- Intervention terminée.
+- Paiement déclaré.
+- Paiement confirmé.
+- Réclamation.
+- Promotion activée.
+- Promotion expirée.
+
+Canaux :
+
+- Notifications internes.
+- Supabase Realtime.
+- Push.
+- E-mail.
+- SMS si un fournisseur externe est configuré.
+
+Ne pas simuler l'envoi de notifications externes lorsqu'aucun service n'est configuré.
+
+---
+
+# 18. TESTS ET VALIDATION
+
+Créer une véritable stratégie de tests.
+
+### Backend Go
+
+- Tests unitaires.
+- Tests API.
+- Tests SQL.
+- Tests d'autorisation.
+- Tests JWT.
+- Tests des états.
+- Tests d'affectation concurrente.
+- Tests de paiement.
+- Tests de géolocalisation.
+- Tests WebSocket.
+
+### Supabase
+
+- Tests migrations.
+- Tests contraintes SQL.
+- Tests RLS.
+- Tests Storage.
+- Tests permissions.
+- Tests requêtes PostGIS.
+
+### Frontend
+
+- Vitest.
+- React Testing Library.
+- Playwright.
+- Tests formulaires.
+- Tests de navigation.
+- Tests responsive.
+- Tests des rôles.
+
+### GPS
+
+Tester sur appareils réels :
+- GPS désactivé.
+- GPS autorisé.
+- Permission refusée.
+- Perte de réseau.
+- Reconnexion.
+- Application minimisée.
+- Écran verrouillé.
+- Fin de mission.
+- Arrêt du tracking.
+
+---
+
+# 19. SCÉNARIOS OBLIGATOIRES DE VALIDATION
+
+Le projet ne peut être considéré comme opérationnel que si les scénarios suivants fonctionnent réellement.
+
+**SCÉNARIO 1 — Inscription professionnelle**
+
+Un professionnel crée son compte depuis son téléphone. Le dossier est enregistré dans Supabase et apparaît dans l'espace SuperAdmin.
+
+**SCÉNARIO 2 — Validation**
+
+Le SuperAdmin examine les justificatifs et approuve le profil. Le professionnel reçoit une notification et accède à son dashboard.
+
+**SCÉNARIO 3 — Recherche**
+
+Un client recherche un plombier à Cocody. Le système affiche uniquement les professionnels actifs et validés correspondant à la recherche.
+
+**SCÉNARIO 4 — Intervention**
+
+Le client soumet une demande avec description, photos et localisation.
+
+**SCÉNARIO 5 — Acceptation**
+
+Le professionnel accepte la demande. La mission lui est attribuée sans risque de double affectation.
+
+**SCÉNARIO 6 — Tracking**
+
+Le professionnel lance son déplacement. Le client voit son déplacement réel sur Google Maps.
+
+**SCÉNARIO 7 — Devis**
+
+Le professionnel réalise son diagnostic et envoie un devis. Le client l'accepte.
+
+**SCÉNARIO 8 — Paiement**
+
+La prestation est effectuée. Le client paie en espèces. Les confirmations sont correctement enregistrées.
+
+**SCÉNARIO 9 — Promotion**
+
+Le professionnel achète une formule de visibilité et règle en espèces. Le SuperAdmin valide. Le profil devient sponsorisé pendant la durée prévue.
+
+**SCÉNARIO 10 — Administration**
+
+Le SuperAdmin consulte toutes les activités, statistiques et données autorisées.
+
+**SCÉNARIO 11 — Suspension**
+
+Un professionnel est suspendu. Il ne reçoit plus de nouvelles demandes et ses promotions cessent d'être diffusées.
+
+**SCÉNARIO 12 — Expansion**
+
+Le SuperAdmin ajoute une nouvelle ville et ses communes. La plateforme peut commencer à y accepter des professionnels sans changement structurel du code.
+
+---
+
+# 20. DONNÉES INITIALES
+
+Préparer des données de démonstration pour le développement :
+
+- Catégories de métiers.
+- Sous-catégories.
+- Zones géographiques.
+- Formules de boost.
+- Paramètres généraux.
+- Comptes de test.
+- Professionnels fictifs explicitement marqués comme données de démonstration.
+- Interventions fictives.
+
+Ne jamais présenter des professionnels fictifs comme des professionnels réellement inscrits ou vérifiés.
+
+Prévoir un mécanisme d'initialisation du premier compte SuperAdmin sécurisé.
+
+---
+
+# 21. DÉPLOIEMENT ET ENVIRONNEMENTS
+
+Prévoir trois environnements :
+
+- LOCAL.
+- STAGING.
+- PRODUCTION.
+
+Utiliser :
+- Supabase pour les services cloud.
+- Backend Go conteneurisé.
+- Frontend déployé sur un hébergeur compatible React.
+- HTTPS.
+- Variables d'environnement.
+- CI/CD.
+- Sauvegardes.
+- Monitoring.
+- Logs centralisés.
+
+Créer un fichier `.env.example`.
+
+Variables indicatives :
+
+```env
+APP_ENV=
+APP_URL=
+API_BASE_URL=
+PORT=
+
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
+SUPABASE_DATABASE_URL=
+SUPABASE_JWKS_URL=
+
+GOOGLE_MAPS_API_KEY=
+GOOGLE_MAPS_SERVER_KEY=
+
+JWT_ISSUER=
+JWT_AUDIENCE=
+
+STORAGE_BUCKET_PUBLIC=
+STORAGE_BUCKET_PRIVATE=
+
+REDIS_URL=
+
+SMS_PROVIDER=
+SMS_API_KEY=
+
+SMTP_HOST=
+SMTP_USER=
+SMTP_PASSWORD=
+```
+
+Adapter les variables aux besoins réels.
+
+Ne jamais renseigner de vrais secrets dans `.env.example`.
+
+Ne jamais committer `.env`.
+
+Documenter le déploiement, les migrations et la configuration de Supabase.
+
+---
+
+# 22. MÉTHODE D'EXÉCUTION IMPOSÉE À L'AGENT IA
+
+Travailler par lots cohérents.
+
+Ne pas abandonner après l'audit.
+
+## LOT 1 — AUDIT ET FONDATIONS
+
+- Audit du dépôt.
+- Architecture.
+- Initialisation React.
+- Initialisation Go.
+- Connexion Supabase.
+- Authentification.
+- Modèle des rôles.
+- Base de données.
+- Migrations.
+- Sécurité initiale.
+- Design system.
+
+Livrable : application connectée et authentification opérationnelle.
+
+## LOT 2 — ESPACE CLIENT
+
+- Page d'accueil.
+- Recherche.
+- Catégories.
+- Profils.
+- Géolocalisation.
+- Demandes.
+- Favoris.
+- Notifications.
+
+Livrable : parcours client fonctionnel.
+
+## LOT 3 — ESPACE PROFESSIONNEL
+
+- Inscription.
+- Validation.
+- Dashboard.
+- Services.
+- Publications.
+- Disponibilités.
+- Gestion des demandes.
+- Gestion des interventions.
+
+Livrable : espace professionnel opérationnel.
+
+## LOT 4 — GOOGLE MAPS ET TRACKING
+
+- Intégration Google Maps.
+- Géocodage.
+- Recherche géographique.
+- Calcul d'itinéraire.
+- GPS.
+- WebSocket.
+- Suivi en direct.
+- Application mobile ou Capacitor.
+- Tests sur appareils réels.
+
+Livrable : déplacement professionnel visualisable par le client.
+
+## LOT 5 — INTERVENTIONS ET PAIEMENTS
+
+- Affectation.
+- Cycle de vie.
+- Devis.
+- Confirmation client.
+- Déclaration espèces.
+- Confirmation du règlement.
+- Historique.
+- Réclamations.
+
+Livrable : intervention complète de bout en bout.
+
+## LOT 6 — SUPERADMIN
+
+- Dashboard.
+- Gestion des professionnels.
+- Gestion des clients.
+- Gestion des catégories.
+- Gestion géographique.
+- Gestion des interventions.
+- Gestion des agents.
+- Gestion financière.
+- Audit.
+
+Livrable : administration globale opérationnelle.
+
+## LOT 7 — BOOST ET MONÉTISATION
+
+- Formules.
+- Commandes.
+- Paiements espèces.
+- Validation.
+- Activation.
+- Expiration.
+- Statistiques.
+
+Livrable : système de promotion commercial fonctionnel.
+
+## LOT 8 — TESTS, SÉCURITÉ ET PRODUCTION
+
+- Tests automatisés.
+- Tests de charge raisonnables.
+- Tests GPS.
+- Revue RLS.
+- Revue sécurité.
+- Correction des bugs.
+- Documentation.
+- Configuration production.
+- Déploiement.
+
+Livrable : version de production prête à recevoir ses premiers utilisateurs.
+
+---
+
+# 23. EXIGENCES DE QUALITÉ NON NÉGOCIABLES
+
+1. Ne pas remplacer les vraies fonctions par des simulations.
+2. Ne pas créer de boutons inactifs.
+3. Ne pas coder les tarifs de promotion en dur.
+4. Ne pas exposer les clés Supabase sensibles.
+5. Ne pas autoriser un professionnel à se valider lui-même.
+6. Ne pas permettre un accès administratif non autorisé.
+7. Ne pas attribuer une même intervention à plusieurs professionnels.
+8. Ne pas activer un boost sans validation d'encaissement.
+9. Ne pas inventer une position GPS.
+10. Ne pas conserver le tracking permanent.
+11. Ne pas déclarer un paiement confirmé sans preuve de confirmation prévue par le workflow.
+12. Ne pas mélanger les recettes de la plateforme et les paiements clients-professionnels.
+13. Ne pas limiter la base géographique à Abidjan.
+14. Ne pas créer de dépendance inutile à un deuxième backend.
+15. Ne pas livrer des fonctionnalités sans tests.
+16. Ne pas casser les fonctionnalités déjà opérationnelles du dépôt.
+17. Ne jamais prétendre qu'une intégration externe fonctionne sans l'avoir réellement configurée et testée.
+
+---
+
+# 24. LIVRABLE FINAL ATTENDU
+
+À la fin du développement, fournir :
+
+1. Application React opérationnelle.
+2. Backend Go opérationnel.
+3. Projet Supabase configuré.
+4. Migrations SQL.
+5. Politiques RLS.
+6. Intégration Supabase Auth.
+7. Intégration Supabase Storage.
+8. Intégration Google Maps.
+9. Système de tracking GPS.
+10. Système WebSocket.
+11. Espace client.
+12. Espace professionnel.
+13. Espace SuperAdmin.
+14. Système de devis.
+15. Système de paiement en espèces.
+16. Système de promotions.
+17. Documentation API.
+18. Documentation technique.
+19. Guide de configuration.
+20. Guide de déploiement.
+21. Fichier `.env.example`.
+22. Rapport des tests.
+23. Liste des fonctionnalités terminées.
+24. Liste des fonctionnalités nécessitant encore des identifiants ou services externes.
+
+À la fin, présenter clairement :
+
+- Les fichiers créés.
+- Les fichiers modifiés.
+- Les migrations exécutées.
+- Les tests passés.
+- Les tests échoués.
+- Les intégrations opérationnelles.
+- Les secrets et configurations attendus du propriétaire du projet.
+- Les tâches restant à effectuer avant la mise en production.
+
+Ne jamais annoncer une fonctionnalité comme terminée si elle est simplement maquettée.
+
+---
+
+# 25. INSTRUCTION FINALE
+
+Commence maintenant par auditer le dépôt disponible.
+
+Établis l'architecture réelle et vérifie les versions actuelles des technologies retenues.
+
+Implémente ensuite la plateforme par lots, en commençant par les fondations Go, React, TypeScript et Supabase.
+
+Ne te contente pas de proposer du code théorique.
+
+Crée les véritables fichiers, les migrations, les endpoints, les composants, les règles de sécurité et les tests.
+
+Après chaque lot, vérifie que les fonctionnalités existantes continuent de fonctionner.
+
+Lorsque des identifiants externes sont nécessaires (Supabase, Google Maps, SMS, stockage ou hébergement), prépare leur intégration, documente les variables nécessaires et ne simule jamais leur fonctionnement.
+
+**OBJECTIF FINAL : LIVRER UNE VÉRITABLE MARKETPLACE DE SERVICES PROFESSIONNELS EN CÔTE D'IVOIRE, CONNECTÉE, SÉCURISÉE, GÉOLOCALISÉE, MONÉTISABLE ET PRÊTE À ÉVOLUER À L'ÉCHELLE NATIONALE.**

@@ -57,6 +57,19 @@ export const AuthPage: React.FC = () => {
     if (error) {
       setMessage(`Code invalide ou expiré. Veuillez réessayer.`);
     } else {
+      // Pour la démo, si l'authentification réussit on va chercher ou créer le user dans le store local
+      const existingUser = useAppStore.getState().users.find((u) => u.phoneE164 === normalizePhoneCI(phone));
+      if (existingUser) {
+        useAppStore.getState().setCurrentUser(existingUser.id);
+      } else {
+        const newUser = useAppStore.getState().registerClient({
+          firstName: 'Nouveau',
+          lastName: 'Client',
+          phoneE164: normalizePhoneCI(phone)
+        });
+        useAppStore.getState().setCurrentUser(newUser.id);
+      }
+      
       // Redirection après succès
       navigate('/');
     }

@@ -185,8 +185,8 @@ const baseSlice: PersistedSlice = {
   complaints: persisted.complaints ?? INITIAL_COMPLAINTS,
   notifications: persisted.notifications ?? INITIAL_NOTIFICATIONS,
   auditLogs: persisted.auditLogs ?? INITIAL_AUDIT_LOGS,
-  favoriteProIds: persisted.favoriteProIds ?? ['pro-1'],
-  currentUserId: persisted.currentUserId !== undefined ? persisted.currentUserId : 'user-client-demo',
+  favoriteProIds: persisted.favoriteProIds ?? [],
+  currentUserId: persisted.currentUserId !== undefined ? persisted.currentUserId : null,
   darkMode: persisted.darkMode ?? false,
   
   newsletterSubscribers: persisted.newsletterSubscribers ?? [],
@@ -1192,8 +1192,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       complaints: INITIAL_COMPLAINTS,
       notifications: INITIAL_NOTIFICATIONS,
       auditLogs: INITIAL_AUDIT_LOGS,
-      favoriteProIds: ['pro-1'],
-      currentUserId: 'user-client-demo',
+      favoriteProIds: [],
+      currentUserId: null,
       newsletterSubscribers: [],
     });
   },

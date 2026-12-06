@@ -1,5 +1,7 @@
 # IvoirePro Telegram Customer Assistant
 
+> **Attention : socle non validé pour la production.** L'audit dans [telegram-audit.md](telegram-audit.md) identifie notamment des divergences entre les fonctions SQL déployées et les migrations du dépôt, ainsi que des défauts d'idempotence et de confirmation. Ne pas appliquer les migrations ni activer le webhook en production avant leur résolution et des tests en environnement isolé.
+
 Le bot Telegram est intégré au backend Go existant : il ne crée pas de backend métier parallèle et utilise la même base Supabase/PostgreSQL que la marketplace.
 
 ## Fonctions MVP
@@ -8,8 +10,9 @@ Le bot Telegram est intégré au backend Go existant : il ne crée pas de backen
 - Consultation dynamique des catégories actives de métiers.
 - Collecte guidée du besoin et de la position GPS du client.
 - Enregistrement d'une demande préliminaire dans `telegram_leads`.
-- Notification du canal Telegram administrateur si `TELEGRAM_ADMIN_CHAT_ID` est configuré.
-- Suggestion de professionnels approuvés proches, à partir de la recherche PostGIS existante.\n- Lien vers l'application web pour finaliser une demande officielle.
+- Notification administrateur : désactivée en attendant une livraison fiable.
+- Recherche de professionnels : temporairement indisponible en attendant la réconciliation SQL.
+- Lien vers l'application web pour finaliser une demande officielle.
 
 **Important :** une demande Telegram est un lead de préqualification, pas encore une intervention IvoirePro. La création d'une intervention officielle reste soumise à l'authentification du client et aux règles métier existantes.
 
@@ -61,7 +64,7 @@ Le endpoint est `POST /api/v1/telegram/webhook`. Il vérifie l'en-tête `X-Teleg
 2. « Faire une demande » affiche les catégories actives de `service_categories`.
 3. Le client choisit un métier et décrit son besoin.
 4. Le bot demande le partage de sa position Telegram.
-5. Le backend crée un lead avec une référence `TGL-XXXXXXXX` et notifie l'administrateur.
+5. Le backend enregistre un lead avec une référence `TGL-XXXXXXXX`. La notification administrateur est désactivée.
 6. Le client reçoit la référence et un lien vers l'application pour ouvrir/compléter sa demande officielle.
 
 ## Limites connues du premier lot

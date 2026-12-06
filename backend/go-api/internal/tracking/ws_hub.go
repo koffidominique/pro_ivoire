@@ -13,7 +13,6 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ivoirepro/services-ci/backend/go-api/internal/auth"
 	"github.com/ivoirepro/services-ci/backend/go-api/internal/platform"
 )
 

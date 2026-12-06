@@ -10,7 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -206,5 +205,3 @@ func RegisterWebhook(ctx context.Context, token, publicURL, secret string) error
 	var result struct{OK bool `json:"ok"`;Description string `json:"description"`}; if err:=json.NewDecoder(resp.Body).Decode(&result);err!=nil{return err}; if !result.OK{return fmt.Errorf("setWebhook: %s",result.Description)}; return nil
 }
 
-// Keep chi imported in this package for route registration at the API boundary.
-var _ = chi.URLParam

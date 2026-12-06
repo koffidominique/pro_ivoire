@@ -102,7 +102,7 @@ func (h *Handler) handleUpdate(ctx context.Context, u update) error {
 			return h.send(ctx, m.Chat.ID, "Pour trouver un professionnel proche, utilisez le bouton « Partager ma position » ci-dessous.")
 		}
 		if categoryID == nil || description == nil { return h.sendMenu(ctx, m.Chat.ID, m.From.FirstName) }
-		return h.createLead(ctx, m, *categoryID, *description, m.Location.Latitude, m.Location.Longitude)
+		return h.createLead(ctx, u.UpdateID, m, *categoryID, *description, m.Location.Latitude, m.Location.Longitude)
 	default:
 		if strings.TrimSpace(m.Text) != "" { return h.sendMenu(ctx, m.Chat.ID, m.From.FirstName) }
 	}
@@ -162,9 +162,9 @@ func (h *Handler) askLocation(ctx context.Context, chatID int64) error {
 	return h.sendWithMarkup(ctx, chatID, "Merci. Pour identifier les professionnels proches de vous, partagez votre position depuis Abidjan ou votre ville.", markup)
 }
 
-func (h *Handler) createLead(ctx context.Context, m *message, categoryID, description string, lat,lng float64) error {
+func (h *Handler) createLead(ctx context.Context, updateID int64, m *message, categoryID, description string, lat,lng float64) error {
 	var ref string
-	if err := h.db.QueryRow(ctx, `INSERT INTO public.telegram_leads(reference_code,telegram_user_id,chat_id,first_name,username,category_id,description,location_point,status) VALUES('TGL-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)),$1,$2,$3,NULLIF($4,''),$5,$6,ST_SetSRID(ST_MakePoint($7,$8),4326)::geography,'NEW') RETURNING reference_code`, m.From.ID,m.Chat.ID,m.From.FirstName,m.From.Username,categoryID,description,lng,lat).Scan(&ref); err != nil { return err }
+	if err := h.db.QueryRow(ctx, `INSERT INTO public.telegram_leads(reference_code,telegram_update_id,telegram_user_id,chat_id,first_name,username,category_id,description,location_point,status) VALUES('TGL-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)),$1,$2,$3,$4,NULLIF($5,''),$6,$7,ST_SetSRID(ST_MakePoint($8,$9),4326)::geography,'NEW') ON CONFLICT(telegram_update_id) DO UPDATE SET telegram_update_id=EXCLUDED.telegram_update_id RETURNING reference_code`, updateID,m.From.ID,m.Chat.ID,m.From.FirstName,m.From.Username,categoryID,description,lng,lat).Scan(&ref); err != nil { return err }
 	_, _ = h.db.Exec(ctx, `UPDATE public.telegram_conversations SET state='IDLE',category_id=NULL,description=NULL,updated_at=now() WHERE chat_id=$1`, m.Chat.ID)
 	_ = h.notifyAdmin(ctx, fmt.Sprintf("Nouvelle demande Telegram %s\\nClient : %s (@%s)\\nBesoin : %s\\nCoordonnées : %.5f, %.5f\\nÀ qualifier dans IvoirePro.",ref,m.From.FirstName,m.From.Username,description,lat,lng))
 	pros, searchErr := h.nearbyProfessionals(ctx, categoryID, lat, lng)

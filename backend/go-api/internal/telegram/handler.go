@@ -1,0 +1,210 @@
+package telegram
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Handler struct {
+	db *pgxpool.Pool
+	token string
+	secret string
+	adminChatID string
+	appURL string
+	client *http.Client
+}
+
+func NewHandler(db *pgxpool.Pool, token, secret, adminChatID, appURL string) *Handler {
+	return &Handler{db: db, token: token, secret: secret, adminChatID: adminChatID, appURL: strings.TrimRight(appURL, "/"), client: &http.Client{Timeout: 8 * time.Second}}
+}
+
+type update struct {
+	UpdateID int64 `json:"update_id"`
+	Message *message `json:"message"`
+	Callback *callback `json:"callback_query"`
+}
+type message struct {
+	MessageID int64 `json:"message_id"`
+	Chat struct { ID int64 `json:"id"` } `json:"chat"`
+	From struct { ID int64 `json:"id"`; FirstName string `json:"first_name"`; Username string `json:"username"` } `json:"from"`
+	Text string `json:"text"`
+	Location *struct { Latitude float64 `json:"latitude"`; Longitude float64 `json:"longitude"` } `json:"location"`
+}
+type callback struct {
+	ID string `json:"id"`
+	Data string `json:"data"`
+	Message *message `json:"message"`
+	From struct { ID int64 `json:"id"` } `json:"from"`
+}
+type button struct { Text string `json:"text"`; Data string `json:"callback_data,omitempty"`; URL string `json:"url,omitempty"` }
+type replyMarkup struct { InlineKeyboard [][]button `json:"inline_keyboard,omitempty"`; Keyboard [][]map[string]any `json:"keyboard,omitempty"`; Resize bool `json:"resize_keyboard,omitempty"`; OneTime bool `json:"one_time_keyboard,omitempty"` }
+
+func (h *Handler) Webhook(w http.ResponseWriter, r *http.Request) {
+	if h.token == "" || h.secret == "" || h.db == nil {
+		http.Error(w, "Telegram webhook not configured", http.StatusServiceUnavailable); return
+	}
+	if r.Header.Get("X-Telegram-Bot-Api-Secret-Token") != h.secret {
+		http.Error(w, "forbidden", http.StatusForbidden); return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	var u update
+	if err := json.NewDecoder(r.Body).Decode(&u); err != nil { http.Error(w, "invalid update", http.StatusBadRequest); return }
+	if u.UpdateID == 0 { w.WriteHeader(http.StatusOK); return }
+
+	// Claim update atomically. A failed handler releases the claim so Telegram can retry.
+	tag, err := h.db.Exec(r.Context(), `INSERT INTO public.telegram_updates(update_id, processing) VALUES($1, true) ON CONFLICT DO NOTHING`, u.UpdateID)
+	if err != nil { http.Error(w, "database unavailable", http.StatusServiceUnavailable); return }
+	if tag.RowsAffected() == 0 { w.WriteHeader(http.StatusOK); return }
+
+	if err := h.handleUpdate(r.Context(), u); err != nil {
+		_, _ = h.db.Exec(context.Background(), `DELETE FROM public.telegram_updates WHERE update_id=$1 AND processing=true`, u.UpdateID)
+		http.Error(w, "update processing failed", http.StatusInternalServerError); return
+	}
+	_, _ = h.db.Exec(r.Context(), `UPDATE public.telegram_updates SET processing=false, processed_at=now() WHERE update_id=$1`, u.UpdateID)
+	w.WriteHeader(http.StatusOK)
+}
+
+func (h *Handler) handleUpdate(ctx context.Context, u update) error {
+	if u.Callback != nil {
+		if u.Callback.Message == nil { return nil }
+		_, _ = h.call(ctx, "answerCallbackQuery", map[string]any{"callback_query_id": u.Callback.ID})
+		return h.handleAction(ctx, u.Callback.Message.Chat.ID, u.Callback.From.ID, u.Callback.Data, u.Callback.Message.From.FirstName, u.Callback.Message.From.Username)
+	}
+	if u.Message == nil { return nil }
+	m := u.Message
+	if strings.HasPrefix(m.Text, "/start") || strings.TrimSpace(m.Text) == "/menu" {
+		return h.sendMenu(ctx, m.Chat.ID, m.From.FirstName)
+	}
+	var state string
+	var categoryID *string
+	var description *string
+	err := h.db.QueryRow(ctx, `SELECT state, category_id::text, description FROM public.telegram_conversations WHERE chat_id=$1`, m.Chat.ID).Scan(&state, &categoryID, &description)
+	if err != nil { return h.sendMenu(ctx, m.Chat.ID, m.From.FirstName) }
+
+	switch state {
+	case "WAIT_DESCRIPTION":
+		text := strings.TrimSpace(m.Text)
+		if len(text) < 8 { return h.send(ctx, m.Chat.ID, "Pouvez-vous décrire un peu plus le problème (au moins quelques mots) ?") }
+		_, err = h.db.Exec(ctx, `UPDATE public.telegram_conversations SET description=$2, state='WAIT_LOCATION', updated_at=now() WHERE chat_id=$1`, m.Chat.ID, text)
+		if err != nil { return err }
+		return h.askLocation(ctx, m.Chat.ID)
+	case "WAIT_LOCATION":
+		if m.Location == nil {
+			return h.send(ctx, m.Chat.ID, "Pour trouver un professionnel proche, utilisez le bouton « Partager ma position » ci-dessous.")
+		}
+		if categoryID == nil || description == nil { return h.sendMenu(ctx, m.Chat.ID, m.From.FirstName) }
+		return h.createLead(ctx, m, *categoryID, *description, m.Location.Latitude, m.Location.Longitude)
+	default:
+		if strings.TrimSpace(m.Text) != "" { return h.sendMenu(ctx, m.Chat.ID, m.From.FirstName) }
+	}
+	return nil
+}
+
+func (h *Handler) handleAction(ctx context.Context, chatID, userID int64, action, firstName, username string) error {
+	switch {
+	case action == "menu":
+		return h.sendMenu(ctx, chatID, firstName)
+	case action == "new_request" || action == "find_pro":
+		_, err := h.db.Exec(ctx, `INSERT INTO public.telegram_conversations(chat_id, telegram_user_id, state) VALUES($1,$2,'WAIT_CATEGORY') ON CONFLICT(chat_id) DO UPDATE SET telegram_user_id=EXCLUDED.telegram_user_id,state='WAIT_CATEGORY',category_id=NULL,description=NULL,updated_at=now()`, chatID, userID)
+		if err != nil { return err }
+		return h.showCategories(ctx, chatID)
+	case strings.HasPrefix(action, "cat:"):
+		id := strings.TrimPrefix(action, "cat:")
+		if _, err := uuid.Parse(id); err != nil { return h.sendMenu(ctx, chatID, firstName) }
+		var exists bool
+		if err := h.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM public.service_categories WHERE id=$1 AND is_active=true)`, id).Scan(&exists); err != nil { return err }
+		if !exists { return h.send(ctx, chatID, "Cette catégorie n'est plus disponible. Choisissez-en une autre.") }
+		_, err := h.db.Exec(ctx, `UPDATE public.telegram_conversations SET category_id=$2,state='WAIT_DESCRIPTION',updated_at=now() WHERE chat_id=$1`, chatID, id)
+		if err != nil { return err }
+		return h.send(ctx, chatID, "Décrivez votre besoin en quelques phrases. Exemple : « Mon robinet fuit dans la cuisine ».")
+	case action == "help":
+		return h.send(ctx, chatID, "IvoirePro vous aide à trouver des artisans et techniciens vérifiés en Côte d’Ivoire. Vous pouvez créer une demande, rechercher un professionnel ou contacter notre équipe.")
+	case action == "open_app":
+		if h.appURL == "" { return h.send(ctx, chatID, "L'espace IvoirePro sera bientôt disponible ici.") }
+		return h.sendWithMarkup(ctx, chatID, "Retrouvez tous les services IvoirePro sur notre plateforme.", replyMarkup{InlineKeyboard: [][]button{{{Text:"Ouvrir IvoirePro", URL:h.appURL}}}})
+	default:
+		return h.sendMenu(ctx, chatID, firstName)
+	}
+}
+
+func (h *Handler) sendMenu(ctx context.Context, chatID int64, firstName string) error {
+	name := strings.TrimSpace(firstName); if name == "" { name = "cher client" }
+	markup := replyMarkup{InlineKeyboard: [][]button{
+		{{Text:"🔎 Trouver un professionnel", Data:"find_pro"}},
+		{{Text:"🛠️ Faire une demande", Data:"new_request"}},
+		{{Text:"🌐 Ouvrir IvoirePro", Data:"open_app"}},
+		{{Text:"❓ Aide", Data:"help"}},
+	}}
+	return h.sendWithMarkup(ctx, chatID, "Bonjour "+name+" 👋\nBienvenue sur IvoirePro Services.\n\nJe peux vous aider à trouver un artisan ou à préparer une demande d’intervention. Que souhaitez-vous faire ?", markup)
+}
+
+func (h *Handler) showCategories(ctx context.Context, chatID int64) error {
+	rows, err := h.db.Query(ctx, `SELECT id, name FROM public.service_categories WHERE is_active=true ORDER BY display_order, name LIMIT 30`)
+	if err != nil { return err }; defer rows.Close()
+	keyboard := make([][]button, 0)
+	for rows.Next() { var id uuid.UUID; var name string; if err := rows.Scan(&id,&name); err != nil { return err }; keyboard=append(keyboard, []button{{Text:name,Data:"cat:"+id.String()}}) }
+	if err := rows.Err(); err != nil { return err }
+	if len(keyboard)==0 { return h.send(ctx, chatID, "Aucun métier n'est actuellement disponible. Réessayez plus tard.") }
+	return h.sendWithMarkup(ctx, chatID, "Quel type de service recherchez-vous ?", replyMarkup{InlineKeyboard:keyboard})
+}
+
+func (h *Handler) askLocation(ctx context.Context, chatID int64) error {
+	markup := replyMarkup{Keyboard:[][]map[string]any{{{"text":"📍 Partager ma position","request_location":true}}},Resize:true,OneTime:true}
+	return h.sendWithMarkup(ctx, chatID, "Merci. Pour identifier les professionnels proches de vous, partagez votre position depuis Abidjan ou votre ville.", markup)
+}
+
+func (h *Handler) createLead(ctx context.Context, m *message, categoryID, description string, lat,lng float64) error {
+	var ref string
+	if err := h.db.QueryRow(ctx, `INSERT INTO public.telegram_leads(reference_code,telegram_user_id,chat_id,first_name,username,category_id,description,location_point,status) VALUES('TGL-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)),$1,$2,$3,NULLIF($4,''),$5,$6,ST_SetSRID(ST_MakePoint($7,$8),4326)::geography,'NEW') RETURNING reference_code`, m.From.ID,m.Chat.ID,m.From.FirstName,m.From.Username,categoryID,description,lng,lat).Scan(&ref); err != nil { return err }
+	_, _ = h.db.Exec(ctx, `UPDATE public.telegram_conversations SET state='IDLE',category_id=NULL,description=NULL,updated_at=now() WHERE chat_id=$1`, m.Chat.ID)
+	_ = h.notifyAdmin(ctx, fmt.Sprintf("Nouvelle demande Telegram %s\nClient : %s (@%s)\nBesoin : %s\nCoordonnées : %.5f, %.5f\nÀ qualifier dans IvoirePro.",ref,m.From.FirstName,m.From.Username,description,lat,lng))
+	text := "Votre demande préliminaire a bien été transmise à IvoirePro.\nRéférence : "+ref+"\n\nNotre équipe pourra vous orienter. Pour créer et suivre une intervention officielle, ouvrez votre espace IvoirePro et connectez-vous."
+	if h.appURL != "" { return h.sendWithMarkup(ctx,m.Chat.ID,text,replyMarkup{InlineKeyboard:[][]button{{{Text:"Ouvrir mon espace IvoirePro",URL:h.appURL}}}}) }
+	return h.send(ctx,m.Chat.ID,text)
+}
+
+func (h *Handler) notifyAdmin(ctx context.Context, text string) error {
+	if h.adminChatID == "" { return nil }
+	id, err := strconv.ParseInt(h.adminChatID,10,64); if err != nil { return err }
+	return h.send(ctx,id,text)
+}
+func (h *Handler) send(ctx context.Context, chatID int64, text string) error {
+	return h.sendWithMarkup(ctx,chatID,text,replyMarkup{})
+}
+func (h *Handler) sendWithMarkup(ctx context.Context, chatID int64, text string, markup replyMarkup) error {
+	_, err := h.call(ctx,"sendMessage",map[string]any{"chat_id":chatID,"text":text,"reply_markup":markup})
+	return err
+}
+func (h *Handler) call(ctx context.Context, method string, payload any) error {
+	body, err := json.Marshal(payload); if err != nil { return err }
+	req, err := http.NewRequestWithContext(ctx,http.MethodPost,"https://api.telegram.org/bot"+h.token+"/"+method,bytes.NewReader(body)); if err != nil { return err }
+	req.Header.Set("Content-Type","application/json")
+	resp, err := h.client.Do(req); if err != nil { return err }; defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 { return fmt.Errorf("telegram api %s returned %s",method,resp.Status) }
+	var result struct { OK bool `json:"ok"`; Description string `json:"description"` }
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil { return err }
+	if !result.OK { return fmt.Errorf("telegram api %s: %s",method,result.Description) }
+	return nil
+}
+
+// RegisterWebhook is intentionally not exposed as a public route. Run it from a trusted deployment task.
+func RegisterWebhook(ctx context.Context, token, publicURL, secret string) error {
+	if token=="" || publicURL=="" || secret=="" { return fmt.Errorf("telegram token, public URL and webhook secret are required") }
+	payload,_:=json.Marshal(map[string]any{"url":strings.TrimRight(publicURL,"/")+"/api/v1/telegram/webhook","secret_token":secret,"allowed_updates":[]string{"message","callback_query"},"drop_pending_updates":false})
+	req,err:=http.NewRequestWithContext(ctx,http.MethodPost,"https://api.telegram.org/bot"+token+"/setWebhook",bytes.NewReader(payload)); if err!=nil{return err}; req.Header.Set("Content-Type","application/json")
+	client:=&http.Client{Timeout:10*time.Second}; resp,err:=client.Do(req); if err!=nil{return err}; defer resp.Body.Close()
+	var result struct{OK bool `json:"ok"`;Description string `json:"description"`}; if err:=json.NewDecoder(resp.Body).Decode(&result);err!=nil{return err}; if !result.OK{return fmt.Errorf("setWebhook: %s",result.Description)}; return nil
+}
+
+// Keep chi imported in this package for route registration at the API boundary.
+var _ = chi.URLParam

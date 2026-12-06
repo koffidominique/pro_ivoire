@@ -166,15 +166,15 @@ func (h *Handler) createLead(ctx context.Context, updateID int64, m *message, ca
 	var ref string
 	if err := h.db.QueryRow(ctx, `INSERT INTO public.telegram_leads(reference_code,telegram_update_id,telegram_user_id,chat_id,first_name,username,category_id,description,location_point,status) VALUES('TGL-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)),$1,$2,$3,$4,NULLIF($5,''),$6,$7,ST_SetSRID(ST_MakePoint($8,$9),4326)::geography,'NEW') ON CONFLICT(telegram_update_id) DO UPDATE SET telegram_update_id=EXCLUDED.telegram_update_id RETURNING reference_code`, updateID,m.From.ID,m.Chat.ID,m.From.FirstName,m.From.Username,categoryID,description,lng,lat).Scan(&ref); err != nil { return err }
 	_, _ = h.db.Exec(ctx, `UPDATE public.telegram_conversations SET state='IDLE',category_id=NULL,description=NULL,updated_at=now() WHERE chat_id=$1`, m.Chat.ID)
-	_ = h.notifyAdmin(ctx, fmt.Sprintf("Nouvelle demande Telegram %s\\nClient : %s (@%s)\\nBesoin : %s\\nCoordonnées : %.5f, %.5f\\nÀ qualifier dans IvoirePro.",ref,m.From.FirstName,m.From.Username,description,lat,lng))
+	_ = h.notifyAdmin(ctx, fmt.Sprintf("Nouvelle demande Telegram %s\nClient : %s (@%s)\nBesoin : %s\nCoordonnées : %.5f, %.5f\nÀ qualifier dans IvoirePro.",ref,m.From.FirstName,m.From.Username,description,lat,lng))
 	pros, searchErr := h.nearbyProfessionals(ctx, categoryID, lat, lng)
-	text := "Votre demande préliminaire a bien été transmise à IvoirePro.\\nRéférence : "+ref+"\\n"
+	text := "Votre demande préliminaire a bien été transmise à IvoirePro.\nRéférence : "+ref+"\n"
 	if searchErr == nil && len(pros) > 0 {
-		text += "\\nVoici quelques professionnels référencés à proximité (leur disponibilité doit être confirmée) :\\n" + strings.Join(pros, "\\n")
+		text += "\nVoici quelques professionnels référencés à proximité (leur disponibilité doit être confirmée) :\n" + strings.Join(pros, "\n")
 	} else {
-		text += "\\nNous n'avons pas de professionnel correspondant à afficher immédiatement. Notre équipe pourra vous orienter."
+		text += "\nNous n'avons pas de professionnel correspondant à afficher immédiatement. Notre équipe pourra vous orienter."
 	}
-	text += "\\n\\nPour créer et suivre une intervention officielle, ouvrez votre espace IvoirePro et connectez-vous."
+	text += "\n\nPour créer et suivre une intervention officielle, ouvrez votre espace IvoirePro et connectez-vous."
 	if h.appURL != "" { return h.sendWithMarkup(ctx,m.Chat.ID,text,replyMarkup{InlineKeyboard:[][]button{{{Text:"Ouvrir mon espace IvoirePro",URL:h.appURL}}}}) }
 	return h.send(ctx,m.Chat.ID,text)
 }
@@ -195,7 +195,8 @@ func (h *Handler) nearbyProfessionals(ctx context.Context, categoryID string, la
 		if err := rows.Scan(&name,&distance,&rating,&reviews,&available,&demo); err != nil { return nil, err }
 		items = append(items, fmt.Sprintf("• %s — %.1f km — %.1f/5 (%d avis)",name,distance,rating,reviews))
 	}
-	if err := rows.Err(); err != nil { return nil, err }
+	if err := rows.Err(); err != nil { rows.Close(); return nil, err }
+	rows.Close()
 	if len(items) > 0 { return items, nil }
 
 	// No professional is marked available now: show approved nearby professionals without promising availability.

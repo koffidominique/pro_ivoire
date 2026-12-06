@@ -9,7 +9,7 @@ Le bot Telegram est intégré au backend Go existant : il ne crée pas de backen
 - Collecte guidée du besoin et de la position GPS du client.
 - Enregistrement d'une demande préliminaire dans `telegram_leads`.
 - Notification du canal Telegram administrateur si `TELEGRAM_ADMIN_CHAT_ID` est configuré.
-- Lien vers l'application web pour finaliser une demande officielle.
+- Suggestion de professionnels approuvés proches, à partir de la recherche PostGIS existante.\n- Lien vers l'application web pour finaliser une demande officielle.
 
 **Important :** une demande Telegram est un lead de préqualification, pas encore une intervention IvoirePro. La création d'une intervention officielle reste soumise à l'authentification du client et aux règles métier existantes.
 
@@ -69,7 +69,7 @@ Le endpoint est `POST /api/v1/telegram/webhook`. Il vérifie l'en-tête `X-Teleg
 - La liaison sécurisée d'un compte Telegram à un compte IvoirePro n'est pas encore implémentée.
 - Le bot ne consulte pas encore l'historique privé des interventions et devis.
 - Le bot ne confirme aucun paiement et n'accepte aucun devis à la place du client.
-- La recherche géographique est prévue dans le lot suivant ; le premier lot collecte la position et transmet le lead à l'équipe.
+- Les fiches détaillées, coordonnées directes et disponibilités temps réel restent accessibles dans l'application ; le bot n'affiche qu'un aperçu des professionnels issus de la recherche PostGIS.
 - Les notifications de statut d'intervention vers Telegram nécessitent le mécanisme de liaison de compte et un outbox/worker fiable.
 
 ## Tests avant mise en production

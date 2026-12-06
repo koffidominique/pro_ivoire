@@ -19,6 +19,7 @@ CREATE INDEX IF NOT EXISTS idx_telegram_updates_created ON public.telegram_updat
 CREATE TABLE IF NOT EXISTS public.telegram_leads (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   reference_code text NOT NULL UNIQUE,
+  telegram_update_id bigint NOT NULL UNIQUE,
   telegram_user_id bigint NOT NULL,
   chat_id bigint NOT NULL,
   first_name text NOT NULL DEFAULT '',
